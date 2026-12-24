@@ -502,10 +502,10 @@ add("no-signal", "无信号页 · NoSignalView", """
 # 13. State trio
 add("states", "四态组件 · Loading / Empty / Error", """
 <div style="position:absolute;inset:0;display:flex">
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,0.10)">
     <div class="spin"></div><div style="font-size:27px;color:#B6B6C4">正在准备桌面</div>
   </div>
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,0.10)">
     %s<div class="stitle" style="margin-top:21px">没有可显示的应用</div>
     <div class="shint">安装应用后回到桌面即可看到</div>
   </div>
