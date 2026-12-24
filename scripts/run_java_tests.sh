@@ -33,18 +33,28 @@ fi
 PYTHON="${PYTHON:-python3}"
 
 mkdir -p "$TOOLING" "$CLASSES"
-fetch() { # url dest
+fetch() { # path-rel-to-maven2 dest
   if [ ! -s "$2" ]; then
     echo "downloading $(basename "$2") ..."
-    curl -fsSL --retry 3 --retry-delay 2 -o "$2.part" "$1" && mv "$2.part" "$2"
+    # Maven Central rate-limits shared CI IPs (HTTP 429); retry with backoff, then fall back to
+    # Google's official Maven Central mirror (maven-central.storage-download.googleapis.com).
+    for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+      if curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 180 \
+           -o "$2.part" "$base/$1"; then
+        mv "$2.part" "$2"
+        return 0
+      fi
+      rm -f "$2.part"
+    done
+    echo "failed to download $1 from all mirrors" >&2
+    return 1
   fi
 }
-M=https://repo1.maven.org/maven2
-fetch "$M/junit/junit/4.13.2/junit-4.13.2.jar" "$TOOLING/junit-4.13.2.jar"
-fetch "$M/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" "$TOOLING/hamcrest-core-1.3.jar"
+fetch "junit/junit/4.13.2/junit-4.13.2.jar" "$TOOLING/junit-4.13.2.jar"
+fetch "org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" "$TOOLING/hamcrest-core-1.3.jar"
 if [ "$USE_COVERAGE" = "1" ]; then
-  fetch "$M/org/jacoco/org.jacoco.agent/0.8.12/org.jacoco.agent-0.8.12-runtime.jar" "$TOOLING/jacocoagent.jar"
-  fetch "$M/org/jacoco/org.jacoco.cli/0.8.12/org.jacoco.cli-0.8.12-nodeps.jar" "$TOOLING/jacocli.jar"
+  fetch "org/jacoco/org.jacoco.agent/0.8.12/org.jacoco.agent-0.8.12-runtime.jar" "$TOOLING/jacocoagent.jar"
+  fetch "org/jacoco/org.jacoco.cli/0.8.12/org.jacoco.cli-0.8.12-nodeps.jar" "$TOOLING/jacocli.jar"
 fi
 
 rm -rf "$CLASSES" "$OUT/jacoco.exec" "$OUT/report.xml" "$OUT/coverage.md"
