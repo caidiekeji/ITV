@@ -52,7 +52,7 @@ public final class RemapActivity extends Activity {
         col.addView(title, tlp);
 
         android.widget.TextView hint = Itv.text(this,
-                capturing == null ? "选择动作后按下遥控键完成绑定；映射在 ITV 应用内生效。"
+                capturing == null ? "选择动作后按下遥控键完成绑定；映射在系统应用内生效。"
                         : "请按下要绑定的遥控键…（按返回取消）",
                 Itv.SP_BODY, capturing == null ? Itv.COLOR_TEXT2 : Itv.COLOR_ACCENT, false);
         SettingRow.addSpaced(col, hint, 16);

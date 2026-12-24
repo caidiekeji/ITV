@@ -14,7 +14,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.itv.capability.android.ItvRuntime;
-import org.itv.ui.FocusFrame;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
@@ -56,7 +55,7 @@ public final class SetupActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT);
         root.addView(col, clp);
 
-        col.addView(Itv.text(this, "ITV 首启向导 · 步骤 " + step + " / " + STEPS,
+        col.addView(Itv.text(this, "首启向导 · 步骤 " + step + " / " + STEPS,
                 Itv.SP_BODY, Itv.COLOR_ACCENT, true));
         SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
 
@@ -197,7 +196,7 @@ public final class SetupActivity extends Activity {
     private View stepDone(LinearLayout col) {
         col.addView(Itv.text(this, "准备就绪", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
         SettingRow.addSpaced(col, Itv.text(this,
-                "配置已完成：桌面 · 应用商店 · 设置 · 维护 · 升级 · 诊断全部就绪。按 OK 进入 ITV 桌面。",
+                "配置已完成：桌面 · 商店 · 设置 · 维护 · 升级 · 诊断全部就绪。按 OK 进入桌面。",
                 Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 18);
         return actionRow(col, "进入桌面", "完成首启向导", new View.OnClickListener() {
             @Override

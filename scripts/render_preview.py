@@ -49,13 +49,22 @@ TILE_COLORS = [0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2
 
 # Labels from res/values/strings.xml; modules that appear in the Launcher (own package excluded)
 APPS = [
-    ("ITV 升级", "Ota", "org.itv.ota", "ota"),
-    ("ITV 商店", "Store", "org.itv.store", "store"),
-    ("ITV 维护", "Maintainer", "org.itv.maintainer", "maintainer"),
-    ("ITV 诊断", "Diag", "org.itv.diag", "diag"),
-    ("ITV 设置", "Settings", "org.itv.settings", "settings"),
-    ("ITV 向导", "Setup", "org.itv.setup", "setup"),
+    ("升级", "Ota", "org.itv.ota", "ota"),
+    ("商店", "Store", "org.itv.store", "store"),
+    ("维护", "Maintainer", "org.itv.maintainer", "maintainer"),
+    ("诊断", "Diag", "org.itv.diag", "diag"),
+    ("设置", "Settings", "org.itv.settings", "settings"),
+    ("向导", "Setup", "org.itv.setup", "setup"),
 ]
+DESC = {
+    "org.itv.ota": "校验签名后安装系统升级包",
+    "org.itv.store": "已签名应用目录 · 无账号无广告",
+    "org.itv.settings": "网络 · 显示 · 声音 · 系统",
+    "org.itv.maintainer": "守护服务与一键自愈",
+    "org.itv.diag": "设备信息与诊断包导出",
+    "org.itv.setup": "5 步完成首启配置",
+}
+FOCUS_TEXT = "#C9C9D2"
 APP_ICON = {a[2]: APPS_ROOT / a[1] / "res" / "mipmap-xxxhdpi" / "ic_launcher.png" for a in APPS}
 
 
@@ -125,14 +134,14 @@ html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Not
 .body{font-size:21px;line-height:1.1}
 .caption{font-size:18px;line-height:1.1}
 .spacer{flex:1}
-/* Focus frame: 1.05 scale + 2dp (3px) white outline, offset 3dp, radius 12dp (18px) */
-.ff{position:relative;display:flex}
-.ff.focused{transform:scale(1.05);z-index:5}
-.ff.focused::after{content:"";position:absolute;left:-7.5px;top:-7.5px;right:-7.5px;bottom:-7.5px;
-  border:3px solid #FFFFFF;border-radius:18px;pointer-events:none}
+/* Focus frame: scale + 8dp lift glow, NO outline (Android TV scale/glow indication).
+   --fs: 1.10 cards & app tiles, 1.06 chips/tiles, 1.02 full-width rows; 180ms standard easing. */
+.ff{position:relative;display:flex;transform-origin:50% 50%;transition:transform 180ms cubic-bezier(.4,0,.2,1),box-shadow 180ms cubic-bezier(.4,0,.2,1)}
+.ff.focused{transform:scale(var(--fs,1.10));z-index:5;box-shadow:0 12px 30px rgba(0,0,0,0.55)}
+.ff.srow-wrap{width:100%}.ff.srow-wrap.focused{--fs:1.02}
 /* Home */
-.home{padding:18px 36px 18px 36px;display:flex;flex-direction:column}
-.clockbar{display:flex;align-items:center;height:48px}
+.home{padding:12px 36px 12px 36px;display:flex;flex-direction:column}
+.clockbar{display:flex;align-items:center;height:54px;flex:none;padding:0 15px}
 .clock{font-size:42px;font-weight:700;line-height:1.1;letter-spacing:0.5px}
 .date{font-size:21px;color:#9A9AA5;margin-left:21px;line-height:1.1}
 .netbox{display:flex;align-items:center;margin-right:24px}
@@ -140,34 +149,40 @@ html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Not
 .chip{display:flex;align-items:center;background:#16161C;border-radius:12px;padding:12px 21px 12px 24px}
 .chip .lbl{font-size:21px;font-weight:700;margin-left:12px;line-height:1.1}
 .chip.focused-raw{background:#1F1F27}
-.banner{width:100%;height:210px;border-radius:24px;padding:30px 42px;display:flex;flex-direction:column;justify-content:center}
-.banner .action{align-self:flex-start;font-size:18px;font-weight:700;background:rgba(61,139,255,0.33);
-  border-radius:9px;padding:5px 12px;line-height:1.1;margin-bottom:15px}
-.banner .title{font-size:42px;font-weight:700;line-height:1.1}
-.banner .sub2{font-size:21px;line-height:1.1;margin-top:9px;color:#B8B8BE}
-.rowhead{font-size:27px;font-weight:700;line-height:1.1;margin-bottom:15px}
-.posters{display:flex;padding:9px;overflow:hidden}
-.poster{flex:none;border-radius:18px;padding:15px;display:flex;flex-direction:column;justify-content:flex-end}
-.poster .badge{align-self:flex-start;font-size:18px;font-weight:700;background:rgba(0,0,0,0.4);
-  border-radius:6px;padding:3px 9px;line-height:1.1;margin-bottom:12px}
-.poster .pt{font-size:27px;font-weight:700;line-height:1.1}
-.approw{display:flex;padding:9px}
-.appitem{display:flex;flex-direction:column;align-items:center;padding:6px;width:168px}
-.appitem img{width:132px;height:132px;border-radius:24px;display:block}
+/* Shelves: title 18sp bold (left inset 12dp) + 10dp pad row; card gaps 20dp, tile gaps 16dp */
+.rowhead{font-size:27px;font-weight:700;line-height:1.1;margin:0 0 6px 18px}
+.row{display:flex;padding:15px;flex:none}
+.poster{flex:none;width:360px;height:210px;border-radius:24px;padding:18px 21px 18px 21px;display:flex;flex-direction:column;
+  box-sizing:border-box}
+.poster .ptop{display:flex;align-items:flex-start}
+.poster .pico{width:78px;height:78px;display:block;flex:none}
+.poster .pico-blank{width:78px;height:78px;border-radius:21px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center}
+.poster .badge{margin-left:auto;font-size:18px;font-weight:700;background:rgba(0,0,0,0.4);border-radius:9px;padding:5px 12px;line-height:1.1}
+.poster .pt{font-size:27px;font-weight:700;line-height:1.1;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poster .ps{font-size:18px;line-height:1.1;margin-top:5px;color:#9A9AA5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ff.focused .poster{filter:brightness(1.12)}.ff.focused .poster .ps{color:FOCUS_TEXT}
+.approw{display:flex;padding:15px}
+.appitem{display:flex;flex-direction:column;align-items:center;padding:9px;width:168px}
+.appitem img,.appitem .glyph{width:120px;height:120px;border-radius:30px;display:block}
+.appitem .glyph{background:#1F1F27;display:flex;align-items:center;justify-content:center}
 .appitem .al{font-size:18px;line-height:1.1;margin-top:9px;max-width:150px;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;text-align:center}
+  text-overflow:ellipsis;text-align:center;color:#9A9AA5}
+.appitem.on .al{color:#F5F5F7}
+.appitem.on{background:#1F1F27;border-radius:24px}
 /* Settings tiles */
 .grid2{display:flex;flex-wrap:wrap;gap:21px}
 .tile{flex:1 1 calc(50% - 11px);min-height:144px;border-radius:24px;background:#16161C;
   display:flex;align-items:center;padding:27px 30px}
-.tile.focused{background:BLEND_FOCUS}
+.tile.focused{background:BLEND_FOCUS;transform:scale(1.06);box-shadow:0 12px 26px rgba(0,0,0,0.55);z-index:2}
+.tile.focused .ts{color:FOCUS_TEXT}
 .tile .ibox{width:66px;height:66px;border-radius:18px;background:#1F1F27;display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
 .tile.focused .ibox{background:#3D8BFF}
 .tile .tt{font-size:27px;font-weight:700;line-height:1.1}
 .tile .ts{font-size:18px;color:#9A9AA5;line-height:1.1;margin-top:6px}
 /* Setting rows */
 .srow{display:flex;align-items:center;background:#16161C;border-radius:18px;padding:18px 24px 18px 30px}
-.srow.focused{background:BLEND_FOCUS}
+.srow.focused{background:BLEND_FOCUS;transform:scale(1.02);box-shadow:0 10px 22px rgba(0,0,0,0.5);z-index:2}
+.srow.focused .ss,.srow.focused .sv{color:FOCUS_TEXT}
 .srow .itext{flex:1;min-width:0}
 .srow .top{display:flex;align-items:center}
 .srow .st{flex:1;font-size:27px;line-height:1.1}
@@ -179,8 +194,10 @@ html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Not
 .statewrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .stitle{font-size:42px;font-weight:700;line-height:1.1}
 .shint{font-size:21px;color:#9A9AA5;line-height:1.1;margin-top:15px}
-.retry{margin-top:30px;background:#3D8BFF;color:#F5F5F7;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
-.retry.focused{background:#FFFFFF;color:#0B0B0F}
+.retry{margin-top:30px;background:#3D8BFF;color:#0B0B0F;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
+.retry.focused{background:#FFFFFF;color:#0B0B0F;transform:scale(1.06);box-shadow:0 12px 26px rgba(0,0,0,0.55)}
+.grid2g{display:flex;flex-wrap:wrap;margin:0 -15px}
+.grid2g > div{width:50%;padding:0 15px 24px 15px}
 /* OSD */
 .dim{position:absolute;inset:0;background:rgba(0,0,0,0.55)}
 .volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;background:#1F1F27;border-radius:24px;padding:27px 36px}
@@ -193,12 +210,15 @@ html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Not
 .stephead{font-size:21px;color:#3D8BFF;font-weight:700;line-height:1.1}
 /* Spin */
 .spin{width:60px;height:60px;border-radius:50%;border:6px solid #2A2A35;border-top-color:#3D8BFF;margin-bottom:24px}
-""".replace("BLEND_FOCUS", blend(CARD, ACCENT, 0.30))
+""".replace("BLEND_FOCUS", blend(CARD, ACCENT, 0.30)).replace("FOCUS_TEXT", FOCUS_TEXT)
 
 
 # ---------------------------------------------------------------- helpers
-def ff(inner, focused=False, extra_style=""):
-    return '<div class="ff%s" style="%s">%s</div>' % (" focused" if focused else "", extra_style, inner)
+def ff(inner, focused=False, extra_style="", scale=None):
+    st = extra_style
+    if scale:
+        st = "--fs:%s;%s" % (scale, st)
+    return '<div class="ff%s" style="%s">%s</div>' % (" focused" if focused else "", st, inner)
 
 
 def setting_row(icon_name, title, subtitle, value, focused=False):
@@ -221,18 +241,35 @@ def tile(icon_name, title, subtitle, focused=False):
         html.escape(title), html.escape(subtitle))
 
 
-def poster(label, badge, color, w_dp=130, h_dp=195):
+def poster(label, subtitle, badge, color, pkg=None, w_dp=240, h_dp=140, focused=False):
+    """Wide 240x140dp card: app icon tile top-left, badge top-right, title + one-line description."""
     top = color
-    bottom = blend(color, "#000000", 0.55)
-    return ('<div class="poster" style="width:%dpx;height:%dpx;background:linear-gradient(180deg,%s 0%%,%s 100%%)">'
-            '<div class="badge">%s</div><div class="pt">%s</div></div>') % (
-        dp(w_dp), dp(h_dp), top, bottom, html.escape(badge), html.escape(label))
+    bottom = blend(color, "#000000", 0.82)
+    if pkg:
+        ic = '<img class="pico" src="%s" alt="">' % app_icon_url(pkg)
+    else:
+        ic = '<div class="pico-blank">%s</div>' % icon_px("apps", dp(26), TEXT)
+    inner = ('<div class="poster" style="background:linear-gradient(180deg,%s 0%%,%s 100%%)">'
+             '<div class="ptop">%s<div class="badge">%s</div></div><div class="spacer"></div>'
+             '<div class="pt">%s</div><div class="ps">%s</div></div>') % (
+        top, bottom, ic, html.escape(badge), html.escape(label), html.escape(subtitle))
+    return ff(inner, focused) + '<div style="width:30px;flex:none"></div>'
 
 
-def app_item(label, pkg, focused=False):
+def tile_html(label, pkg=None, focused=False, gap_px=24):
+    if pkg:
+        ic = '<img src="%s" alt="">' % app_icon_url(pkg)
+    else:
+        ic = '<div class="glyph">%s</div>' % icon("apps", 36, ACCENT)
+    inner = '<div class="appitem%s">%s<div class="al">%s</div></div>' % (" on" if focused else "", ic, html.escape(label))
+    return ff(inner, focused) + '<div style="width:%dpx;flex:none"></div>' % gap_px
+
+
+def app_item(label, pkg, focused=False, gap_px=24):
     img = app_icon_url(pkg)
-    inner = '<div class="appitem"><img src="%s" alt=""><div class="al">%s</div></div>' % (img, html.escape(label))
-    return ff(inner, focused, "margin-right:12px")
+    inner = '<div class="appitem%s"><img src="%s" alt=""><div class="al">%s</div></div>' % (
+        " on" if focused else "", img, html.escape(label))
+    return ff(inner, focused) + '<div style="width:%dpx;flex:none"></div>' % gap_px
 
 
 def clock_bar(focus_chip=False, online=True):
@@ -240,7 +277,7 @@ def clock_bar(focus_chip=False, online=True):
     net_icon = "network" if online else "wifi-off"
     chip = '<div class="chip%s">%s<div class="lbl">信号源</div></div>' % (
         " focused-raw" if focus_chip else "", icon("source", 18, TEXT))
-    chip_wrapped = ff(chip, focus_chip)
+    chip_wrapped = ff(chip, focus_chip, scale="1.06")
     return ('<div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div>'
             '<div class="spacer"></div><div class="netbox">%s<div class="nettext" style="color:%s">%s</div></div>%s</div>') % (
         icon(net_icon, 16, net_color), net_color, "已联网" if online else "离线", chip_wrapped)
@@ -254,69 +291,51 @@ def add(sid, label, body, note=""):
     SCREENS.append((sid, label, body, note))
 
 
-# 1. Home (T1/T2) — initial focus on the 信号源 chip (defaultFocus in code)
-banner_inner = ('<div class="banner" style="background:linear-gradient(90deg,#1B2A4A 0%,#16161C 100%)">'
-                '<div class="action">ITV · 应用</div><div class="title">应用库</div>'
-                '<div class="sub2">共 6 个应用 · 按 OK 查看全部</div></div>')
-posters_html = "".join(poster(a[0], "应用", tile_color(a[2])) + '<div style="width:21px;flex:none"></div>' for a in APPS)
+# 1-3. Home (T1/T2): clock bar + 常用应用 + 推荐 + 应用 (three shelves, one screen, no banner)
+def home_body(focus_freq_idx=None, focus_poster_idx=None, focus_app_idx=None, focus_chip=False):
+    freq = "".join(tile_html(a[0], a[2], focused=(i == focus_freq_idx)) for i, a in enumerate(APPS))
+    posters_html = "".join(poster(a[0], DESC[a[2]], "系统", tile_color(a[2]), a[2], focused=(i == focus_poster_idx))
+                           for i, a in enumerate(APPS[:5]))
+    apps_html = "".join(app_item(a[0], a[2], focused=(i == focus_app_idx)) for i, a in enumerate(APPS))
+    apps_html += tile_html("全部应用", None, focused=False)
+    return """
+<div class="safe"><div class="home">
+  %s
+  <div style="height:15px"></div>
+  <div class="rowhead">常用应用</div>
+  <div class="row">%s</div>
+  <div class="rowhead" style="margin-top:6px">推荐</div>
+  <div class="row">%s</div>
+  <div class="rowhead" style="margin-top:6px">应用</div>
+  <div class="row">%s</div>
+</div></div>
+""" % (clock_bar(focus_chip=focus_chip), freq, posters_html, apps_html)
 
-add("home", "桌面（T1/T2）· 初始焦点在信号源", """
+
+add("home", "桌面（T1/T2）· 初始焦点在常用应用第 1 项（1.10 放大 + 抬升，无描边）", home_body(focus_freq_idx=0), "默认焦点：常用应用第一个")
+add("home-apps", "桌面（T1/T2）· 推荐卡片焦点（图标 + 标题 + 说明）", home_body(focus_poster_idx=1), "推荐卡 240x140dp，间距 20dp，末位露边")
+add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无货架", """
 <div class="safe"><div class="home">
   %s
   <div style="height:18px"></div>
-  %s
-  <div style="height:21px"></div>
-  <div class="rowhead">推荐</div>
-  <div class="posters">%s</div>
-  <div style="height:18px"></div>
-  <div class="rowhead">应用</div>
-  <div class="approw">%s</div>
+  <div style="display:flex;flex-wrap:wrap">%s</div>
 </div></div>
-""" % (clock_bar(focus_chip=True), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
-       "".join(app_item(a[0], a[2]) for a in APPS)), "focus: 信号源 chip（1.05 + 白框）")
-
-# 2. Home — focus on app tile
-add("home-apps", "桌面（T1/T2）· 应用行焦点", """
-<div class="safe"><div class="home">
-  %s
-  <div style="height:18px"></div>
-  %s
-  <div style="height:21px"></div>
-  <div class="rowhead">推荐</div>
-  <div class="posters">%s</div>
-  <div style="height:18px"></div>
-  <div class="rowhead">应用</div>
-  <div class="approw">%s</div>
-</div></div>
-""" % (clock_bar(), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
-       "".join(app_item(a[0], a[2], focused=(i == 1)) for i, a in enumerate(APPS))), "focus: 应用图标")
-
-# 3. Home compact (T3/T4): clock bar + 4-column grid
-cells = []
-for i, a in enumerate(APPS):
-    cells.append(ff('<div class="appitem" style="width:100%%"><img src="%s" alt=""><div class="al">%s</div></div>' % (
-        app_icon_url(a[2]), html.escape(a[0])), focused=(i == 0),
-        extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start"))
-grid_rows = "".join('<div style="display:flex">%s</div>' % "".join(cells[r * 4:(r + 1) * 4]) for r in range(2))
-add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无横幅/海报", """
-<div class="safe"><div class="home">
-  %s
-  <div style="height:21px"></div>
-  <div>%s</div>
-</div></div>
-""" % (clock_bar(), grid_rows), "T3/T4 降级：无 banner、无海报行")
+""" % (clock_bar(), "".join(ff('<div class="appitem%s" style="width:100%%">%s<div class="al">%s</div></div>' % (
+    " on" if i == 0 else "", ('<img src="%s" alt="">' % app_icon_url(a[2])), html.escape(a[0])),
+    focused=(i == 0), scale="1.06", extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start")
+    for i, a in enumerate(APPS))), "T3/T4 降级：仅应用网格 + 时钟条")
 
 # 4. Settings hub — 2x4 icon tile grid
 SECTIONS = [("network", "网络", "Wi-Fi / 以太网 / 蓝牙"), ("display", "显示", "模式 / HDR / 过扫描 / 屏保"),
             ("sound", "声音", "输出音量 / 直通 / 音画同步"), ("storage", "存储", "内部存储空间"),
             ("apps", "应用", "已安装应用与权限"), ("system", "系统", "SoC / 内核 / 通道 / Tier"),
             ("remote", "遥控", "键位配置与重映射"), ("developer", "开发者", "ADB / 构建类型 / 权限说明")]
-tiles_html = "".join(tile(s[3] if len(s) > 3 else {"network": "network", "display": "display", "sound": "sound", "storage": "storage", "apps": "apps", "system": "system", "remote": "remote", "developer": "developer"}[s[0]], s[1], s[2], focused=(i == 0))
+tiles_html = "".join("<div>%s</div>" % tile(s[3] if len(s) > 3 else {"network": "network", "display": "display", "sound": "sound", "storage": "storage", "apps": "apps", "system": "system", "remote": "remote", "developer": "developer"}[s[0]], s[1], s[2], focused=(i == 0))
                    for i, s in enumerate(SECTIONS))
 add("settings", "设置中心 · 2 列图标磁贴（新）", """
 <div class="safe"><div class="col scrollpad-settings">
   <div class="titlerow" style="margin-bottom:30px">%s<div class="t" style="margin-left:15px">设置</div></div>
-  <div class="grid2">%s</div>
+  <div class="grid2g">%s</div>
 </div></div>
 """ % (icon("gear", 28, ACCENT), tiles_html), "8 个分区一屏可扫读，图标用 Path 自绘")
 
@@ -336,7 +355,7 @@ add("settings-display", "设置 › 显示 · 行焦点 + 图标 chevron", """
 # 6. Store — actual empty state (0 verified entries) with import row
 add("store", "商店 · 当前真实状态（0 款已校验）", """
 <div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
-  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">ITV 商店</div></div>
+  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">商店</div></div>
   <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 0 款 · 目录时间 2026-12-24T17:12:57Z</div>
   <div style="margin-top:54px">%s</div>
   <div class="t" style="font-size:42px;font-weight:700;margin-top:21px">商店暂无可用应用</div>
@@ -352,16 +371,16 @@ CAT_LABEL = {"media": "影视媒体", "tools": "工具", "game": "游戏", "musi
 
 
 def store_row(title, apps):
-    ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]), tile_color(a["package"])) +
-                 '<div style="width:21px;flex:none"></div>' for a in apps)
-    return '<div style="height:24px"></div><div class="rowhead">%s</div><div class="posters">%s</div>' % (html.escape(title), ps)
+    ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]), "已校验",
+                        tile_color(a["package"])) for a in apps)
+    return '<div style="height:12px"></div><div class="rowhead">%s</div><div class="row">%s</div>' % (html.escape(title), ps)
 
 
 media = [a for a in catalog["apps"] if a["category"] == "media"][:6]
 populated = store_row("精选", catalog["apps"][:6]) + store_row("必备", catalog["apps"][6:12])
 add("store-list", "商店 · 有已校验应用时的布局（源码布局预览）", """
 <div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
-  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">ITV 商店</div></div>
+  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">商店</div></div>
   <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 24 款 · 目录时间 2026-12-24T17:12:57Z</div>
   %s
 </div></div>
@@ -439,7 +458,7 @@ add("maintainer", "维护与自愈 · 守护状态与操作", """
 # 11. Setup wizard
 add("setup", "首启向导 · 步骤 1 / 5", """
 <div class="safe" style="padding:54px 84px 54px 84px">
-  <div class="stephead">ITV 首启向导 · 步骤 1 / 5</div>
+  <div class="stephead">首启向导 · 步骤 1 / 5</div>
   <div style="height:24px"></div>
   <div class="t" style="font-size:42px;font-weight:700">欢迎使用 ITV OS</div>
   <div style="height:27px"></div>
@@ -479,11 +498,11 @@ add("states", "四态组件 · Loading / Empty / Error", """
 """ % (icon("inbox", 40, TEXT2), icon("alert", 36, ERROR)), "StateView：loading / empty(inbox) / error(alert + 重试)")
 
 # 14. OSD (volume + 2 toasts over home)
-dim_home = ('<div class="safe"><div class="home">%s<div style="height:18px"></div>%s'
-            '<div style="height:21px"></div><div class="rowhead">推荐</div><div class="posters">%s</div></div></div>'
+dim_home = ('%s'
+            '<div class="dim"></div>'
             '<div class="toasts"><div class="toast">显示模式：1920x1080p60</div><div class="toast">升级包校验通过：v5.0.0</div></div>'
             '<div class="volpanel"><div class="vl">音量 40</div><div class="segs">%s</div></div>') % (
-    clock_bar(), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
+    home_body(focus_freq_idx=0),
     "".join('<div style="background:%s"></div>' % (ACCENT if i < 4 else "#33333D") for i in range(10)))
 add("osd", "OSD · 音量条（480dp/10 段）+ 右上提示卡（≤2）", dim_home, "FR-14")
 
@@ -495,8 +514,13 @@ for i, a in enumerate(APPS):
         extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start"))
 grid_rows = "".join('<div style="display:flex">%s</div>' % "".join(cells[r * 4:(r + 1) * 4]) for r in range(2))
 add("apps", "全部应用 · 4 列图标网格（AppsActivity）", """
-<div class="safe"><div style="padding:36px 48px 36px 48px">%s</div></div>
-""" % grid_rows, "4 列 × N 行")
+<div class="safe"><div style="padding:36px 48px 36px 48px">
+  <div class="titlerow" style="margin-bottom:24px">%s<div class="t" style="margin-left:15px">全部应用</div></div>
+  <div style="display:flex;flex-wrap:wrap">%s</div></div></div>
+""" % (icon("apps", 28, ACCENT), "".join(ff('<div class="appitem%s" style="width:100%%">%s<div class="al">%s</div></div>' % (
+    " on" if i == 0 else "", ('<img src="%s" alt="">' % app_icon_url(a[2])), html.escape(a[0])),
+    focused=(i == 0), scale="1.06", extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start")
+    for i, a in enumerate(APPS))), "4 列 × N 行，20dp 间距")
 
 # 16. Source list
 src_rows = ["HDMI 1", "HDMI 2", "AV", "有线电视"]

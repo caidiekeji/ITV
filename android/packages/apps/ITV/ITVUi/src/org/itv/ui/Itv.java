@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
@@ -23,8 +24,9 @@ public final class Itv {
     public static final int COLOR_TEXT = 0xFFF5F5F7;
     public static final int COLOR_TEXT2 = 0xFF9A9AA5;
     public static final int COLOR_ACCENT = 0xFF3D8BFF;
-    public static final int COLOR_FOCUS = 0xFFFFFFFF;
     public static final int COLOR_ERROR = 0xFFFF5A5A;
+    /** Secondary text on a focused surface (brightened from COLOR_TEXT2; contrast 6.9:1 on focus tonal). */
+    public static final int COLOR_TEXT_ON_FOCUS = 0xFFC9C9D2;
 
     public static final int SP_TITLE = 28;
     public static final int SP_SUBTITLE = 18;
@@ -34,6 +36,18 @@ public final class Itv {
     public static final int ANIM_FAST = 100;
     public static final int ANIM_MID = 150;
     public static final int ANIM_SLOW = 200;
+
+    // Motion tokens (see design/README.md): focus = Android TV "scale + glow" indication, no outline.
+    public static final float FOCUS_SCALE_CARD = 1.10f;   // posters / app tiles (Android TV scale set 1.025/1.05/1.1)
+    public static final float FOCUS_SCALE_TILE = 1.06f;   // settings hub tiles (2-column grid)
+    public static final float FOCUS_SCALE_CHIP = 1.06f;   // clock-bar chips
+    public static final float FOCUS_SCALE_ROW = 1.02f;    // full-width list rows
+    public static final float FOCUS_PRESSED = 0.97f;      // D-pad center held down
+    public static final int FOCUS_LIFT_DP = 8;            // elevation (Android TV glow range 2-32dp)
+    public static final int ANIM_FOCUS = 180;             // Material standard (begin & end on screen), 200ms class
+    public static final int ANIM_PRESS = 90;              // press feedback starts within 150ms
+    public static final int ANIM_ENTER = 220;             // row reveal on home load
+    public static final int ANIM_ENTER_STAGGER = 40;      // per-row stagger
 
     public static final String PREFS = "itv";
     public static final String KEY_OVERSCAN = "itv_overscan_percent";
@@ -144,6 +158,65 @@ public final class Itv {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         w.setStatusBarColor(Color.BLACK);
         w.setNavigationBarColor(Color.BLACK);
+    }
+
+    /** False when the system animator duration scale is 0 (developer option / battery saver). */
+    public static boolean motionEnabled(Context c) {
+        try {
+            return Settings.Global.getFloat(c.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /**
+     * Focus feedback for self-managed focusables (rows, tiles, chips, buttons): scale + lift, no
+     * outline. 180ms FastOutSlowIn (Material "standard" easing, the decelerated landing reads as
+     * "the focused card came closer to the viewer").
+     */
+    public static void focusScale(View v, boolean focused, float scale) {
+        float s = focused ? scale : 1f;
+        float lift = focused ? dp(v.getContext(), FOCUS_LIFT_DP) : 0f;
+        if (!motionEnabled(v.getContext())) {
+            v.setScaleX(s);
+            v.setScaleY(s);
+            v.setTranslationZ(lift);
+            return;
+        }
+        v.animate().scaleX(s).scaleY(s).translationZ(lift)
+                .setDuration(ANIM_FOCUS).setInterpolator(standardEasing()).start();
+    }
+
+    /**
+     * Material "standard" curve cubic-bezier(0.4, 0.0, 0.2, 1.0) (same control points as
+     * android.support.v4 FastOutSlowInInterpolator, which is @hide in the public android.jar).
+     * Newton-Raphson solves x(t)=x then evaluates y(t).
+     */
+    public static android.view.animation.Interpolator standardEasing() {
+        return new android.view.animation.Interpolator() {
+            @Override
+            public float getInterpolation(float x) {
+                if (x <= 0f) {
+                    return 0f;
+                }
+                if (x >= 1f) {
+                    return 1f;
+                }
+                double t = x;
+                for (int i = 0; i < 8; i++) {
+                    double cx = 3 * 0.4 * (1 - t) * (1 - t) * t + 3 * 0.2 * (1 - t) * t * t + t * t * t;
+                    double dx = 3 * 0.4 * (1 - 4 * t + 3 * t * t) + 3 * 0.2 * (2 * t - 3 * t * t) + 3 * t * t;
+                    if (Math.abs(cx - x) < 1e-5) {
+                        break;
+                    }
+                    if (Math.abs(dx) < 1e-6) {
+                        break;
+                    }
+                    t = Math.max(0, Math.min(1, t - (cx - x) / dx));
+                }
+                return (float) (3 * (1 - t) * t * t + t * t * t);
+            }
+        };
     }
 
     /** Padding based on the persisted overscan percentage (0/3/5/8). Safe to call repeatedly. */

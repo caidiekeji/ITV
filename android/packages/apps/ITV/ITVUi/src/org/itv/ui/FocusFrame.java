@@ -1,35 +1,38 @@
 package org.itv.ui;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 /**
- * Focus frame: 1.05 scale + 2dp white outline, 100ms transition (PRD FR-02/FR-14).
- * Wraps exactly one focusable child; the child keeps its own focus listener.
+ * Focus feedback without an outline (Android TV "scale + glow" indication): the focused child
+ * scales up around its own centre (1.10 cards/tiles, 1.06 chips, 1.02 full-width rows) and lifts
+ * by an 8dp translationZ shadow; while the D-pad centre is held the child settles to 0.97x.
+ * The 180ms FastOutSlowIn curve is Material's "standard" easing (begin and end on screen).
+ * Parents must allow overdraw (clipChildren=false + >=10dp row padding) so the scaled card is not
+ * clipped by its row. Wraps exactly one focusable child and chains any focus/key listener it had.
  */
 public final class FocusFrame extends FrameLayout {
-    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
+    public static final float DEFAULT_SCALE = Itv.FOCUS_SCALE_CARD;
+    private float scale = DEFAULT_SCALE;
     private View target;
     private boolean focused;
 
     public FocusFrame(Context c) {
         super(c);
-        setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
-        stroke.setStyle(Paint.Style.STROKE);
-        stroke.setColor(Itv.COLOR_FOCUS);
-        stroke.setStrokeWidth(Itv.dp(c, 2));
     }
 
     public static FocusFrame wrap(Context c, View child) {
+        return wrap(c, child, DEFAULT_SCALE);
+    }
+
+    public static FocusFrame wrap(Context c, View child, float scale) {
         FocusFrame f = new FocusFrame(c);
+        f.scale = scale;
         f.addView(child, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         f.bind(child);
         return f;
@@ -44,31 +47,47 @@ public final class FocusFrame extends FrameLayout {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
                 focused = hasFocus;
-                float s = hasFocus ? 1.05f : 1.0f;
-                v.animate().scaleX(s).scaleY(s).setDuration(Itv.ANIM_FAST).start();
-                invalidate();
+                animateScale(v, hasFocus ? scale : 1f);
                 if (prev != null) {
                     prev.onFocusChange(v, hasFocus);
                 }
             }
         });
+        // No ITV view installs its own OnKeyListener, so the press listener is set directly.
+        child.setOnKeyListener(new OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int keyCode, KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                        || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    int action = event.getAction();
+                    if (action == KeyEvent.ACTION_DOWN) {
+                        animateScale(v, (focused ? scale : 1f) * Itv.FOCUS_PRESSED);
+                    } else if (action == KeyEvent.ACTION_UP) {
+                        animateScale(v, focused ? scale : 1f);
+                    }
+                }
+                return false;
+            }
+        });
+    }
+
+    private void animateScale(View v, float s) {
+        float lift = focused ? Itv.dp(v.getContext(), Itv.FOCUS_LIFT_DP) : 0f;
+        if (!Itv.motionEnabled(v.getContext())) {
+            v.setScaleX(s);
+            v.setScaleY(s);
+            v.setTranslationZ(lift);
+            return;
+        }
+        v.animate().scaleX(s).scaleY(s).translationZ(lift)
+                .setDuration(Itv.ANIM_FOCUS).setInterpolator(Itv.standardEasing()).start();
     }
 
     public boolean isFocusedChild() {
         return focused;
     }
 
-    @Override
-    protected void dispatchDraw(Canvas canvas) {
-        super.dispatchDraw(canvas);
-        if (!focused || target == null) {
-            return;
-        }
-        float inset = stroke.getStrokeWidth() / 2f;
-        float pad = Itv.dp(getContext(), 3);
-        rect.set(target.getLeft() - pad + inset, target.getTop() - pad + inset,
-                target.getRight() + pad - inset, target.getBottom() + pad - inset);
-        float r = Itv.dp(getContext(), 12);
-        canvas.drawRoundRect(rect, r, r, stroke);
+    public View target() {
+        return target;
     }
 }

@@ -21,7 +21,7 @@ public final class DiagLegacyActivity extends Activity {
         LegacyUi.setupWindow(getWindow());
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(LegacyUi.title(this, "ITV 诊断 4"));
+        col.addView(LegacyUi.title(this, "诊断 4"));
         col.addView(LegacyUi.note(this, LegacyDiag.probeJson(this), LegacyUi.TEXT2));
         col.addView(LegacyUi.note(this, LegacyDiag.deviceInfo(this), LegacyUi.TEXT2));
         LinearLayout export = LegacyUi.row(this, "导出诊断包", "zip", new View.OnClickListener() {

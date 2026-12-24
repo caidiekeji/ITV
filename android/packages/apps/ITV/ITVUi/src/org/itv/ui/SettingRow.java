@@ -93,6 +93,9 @@ public final class SettingRow extends LinearLayout {
         setBackground(Itv.roundRect(focused ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.30f)
                 : Itv.COLOR_CARD, 12, getContext()));
         chevron.setColor(focused ? Itv.COLOR_TEXT : Itv.COLOR_TEXT2);
+        subtitle.setTextColor(focused ? Itv.COLOR_TEXT_ON_FOCUS : Itv.COLOR_TEXT2);
+        value.setTextColor(focused ? Itv.COLOR_TEXT_ON_FOCUS : Itv.COLOR_TEXT2);
+        Itv.focusScale(this, focused, Itv.FOCUS_SCALE_ROW);
     }
 
     public void setValue(String v) {

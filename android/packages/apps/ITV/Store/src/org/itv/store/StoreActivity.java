@@ -142,7 +142,7 @@ public final class StoreActivity extends Activity {
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout title = Itv.titleRow(this, "bag", "ITV 商店");
+        LinearLayout title = Itv.titleRow(this, "bag", "商店");
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tlp.bottomMargin = Itv.dp(this, 8);
@@ -252,11 +252,11 @@ public final class StoreActivity extends Activity {
                     showDetail(a);
                 }
             });
-            row.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, 14);
+            row.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, 20);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Itv.dp(this, 14);
+        lp.topMargin = Itv.dp(this, 8);
         row.setLayoutParams(lp);
         return row;
     }

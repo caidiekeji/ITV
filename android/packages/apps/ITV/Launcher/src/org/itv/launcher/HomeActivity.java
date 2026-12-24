@@ -3,7 +3,6 @@ package org.itv.launcher;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Bundle;
@@ -12,18 +11,15 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.itv.capability.Capability;
 import org.itv.capability.DegradationMatrix;
 import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.AppIconView;
-import org.itv.ui.CardBanner;
 import org.itv.ui.CardPoster;
 import org.itv.ui.FocusFrame;
 import org.itv.ui.IconView;
@@ -31,6 +27,7 @@ import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.PathIcons;
 import org.itv.ui.RowList;
+import org.itv.ui.SmoothScrollView;
 import org.itv.ui.StateView;
 
 import java.text.SimpleDateFormat;
@@ -41,12 +38,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * ITV Launcher (FR-02): clock bar + at most one banner + poster row (130x195dp) + app row (88dp).
- * Tier T3/T4 use the compact 4-column icon grid with no banner/poster row.
+ * ITV Launcher (FR-02): clock bar + three shelves that fit one 1080p screen without scrolling —
+ * 常用应用 (frequency-ranked app tiles, default focus) / 推荐 (illustrated 240x140dp cards) /
+ * 应用 (all apps + 全部应用 entry). Tier T3/T4 keep the compact 4-column icon grid.
  * Focus is never lost: root key dispatch re-focuses a default item whenever nothing is focused.
  */
 public final class HomeActivity extends Activity {
-    private static final int POSTER_LIMIT = 6;
+    private static final int FREQUENT_LIMIT = 6;
+    private static final int RECOMMEND_LIMIT = 6;
+    private static final int TILE_W_DP = 112;
+    private static final int TILE_GAP_DP = 16;
+    private static final int CARD_GAP_DP = 20;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private StateView state;
@@ -58,6 +60,10 @@ public final class HomeActivity extends Activity {
     private TextView netView;
     private IconView netIcon;
     private List<AppRepository.Entry> apps;
+    private boolean built;
+    private boolean refreshOnResume;
+    private String pendingFocusPkg;
+    private String focusedPkg;
 
     private final Runnable clockTick = new Runnable() {
         @Override
@@ -88,7 +94,7 @@ public final class HomeActivity extends Activity {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                load();
+                load(true);
             }
         }, 60);
     }
@@ -101,7 +107,7 @@ public final class HomeActivity extends Activity {
         }
     }
 
-    private void load() {
+    private void load(final boolean animate) {
         try {
             apps = AppRepository.load(this);
             if (apps.isEmpty()) {
@@ -109,22 +115,18 @@ public final class HomeActivity extends Activity {
                 return;
             }
             buildHome();
-            if (DegradationMatrix.compactHome(ItvRuntime.get().probe())) {
-                state.showReady(home);
-            } else {
-                // T1/T2: banner + poster row (130x195dp) + app row (88dp) exceeds the 486dp usable
-                // height at 1080p@320dpi with 5% overscan, so the 3 rows live in a vertical scroller;
-                // D-pad focus scrolling keeps the focused row visible and nothing gets clipped.
-                ScrollView scroll = new ScrollView(this);
-                scroll.setVerticalScrollBarEnabled(false);
-                scroll.addView(home, new ScrollView.LayoutParams(
-                        ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-                state.showReady(scroll);
-            }
+            SmoothScrollView scroll = new SmoothScrollView(this);
+            scroll.addView(home, new SmoothScrollView.LayoutParams(
+                    SmoothScrollView.LayoutParams.MATCH_PARENT, SmoothScrollView.LayoutParams.WRAP_CONTENT));
+            state.showReady(scroll);
+            built = true;
             handler.post(new Runnable() {
                 @Override
                 public void run() {
                     focusDefault();
+                    if (animate) {
+                        revealRows();
+                    }
                 }
             });
         } catch (Throwable t) {
@@ -132,105 +134,132 @@ public final class HomeActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     state.showLoading("正在准备桌面");
-                    load();
+                    load(true);
                 }
             });
         }
     }
 
+    /** Staggered row reveal (fade + 12dp rise, 220ms, 40ms per row) — skipped when motion is off. */
+    private void revealRows() {
+        if (!Itv.motionEnabled(this) || home == null) {
+            return;
+        }
+        int rise = Itv.dp(this, 12);
+        for (int i = 0; i < home.getChildCount(); i++) {
+            View v = home.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(rise);
+            v.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(i * Itv.ANIM_ENTER_STAGGER)
+                    .setDuration(Itv.ANIM_ENTER)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+    }
+
     private void buildHome() {
-        Context c = this;
         boolean compact = DegradationMatrix.compactHome(ItvRuntime.get().probe());
+        defaultFocus = null;
         home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setPadding(Itv.dp(this, 24), Itv.dp(this, 12), Itv.dp(this, 24), Itv.dp(this, 12));
+        home.setClipChildren(false);
+        home.setPadding(Itv.dp(this, 24), Itv.dp(this, 8), Itv.dp(this, 24), Itv.dp(this, 8));
 
         home.addView(buildClockBar());
 
         if (!compact) {
-            LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, Itv.dp(this, 140));
-            bannerLp.topMargin = Itv.dp(this, 12);
-            home.addView(buildBanner(), bannerLp);
+            RowList frequent = new RowList(this, "常用应用");
+            for (AppRepository.Entry e : AppRepository.frequent(this, apps, FREQUENT_LIMIT)) {
+                View tile = appTile(e);
+                frequent.addItem(tile, TILE_W_DP, -1, TILE_GAP_DP);
+                if (defaultFocus == null) {
+                    defaultFocus = tile;
+                }
+            }
+            addRow(frequent, 10);
 
             RowList posters = new RowList(this, "推荐");
-            int count = Math.min(POSTER_LIMIT, apps.size());
-            for (int i = 0; i < count; i++) {
-                final AppRepository.Entry e = apps.get(i);
-                CardPoster p = new CardPoster(this, e.label, "应用", Itv.tileColor(e.pkg));
-                p.setFocusable(true);
+            for (AppRepository.Entry e : AppRepository.recommended(apps, RECOMMEND_LIMIT)) {
+                final AppRepository.Entry app = e;
+                CardPoster p = new CardPoster(this, e.label, AppRepository.description(e),
+                        e.system ? "系统" : "应用", Itv.tileColor(e.pkg), e.icon);
+                p.setTag(e.pkg);
                 p.setClickable(true);
                 p.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        launch(e);
+                        launch(app);
                     }
                 });
-                posters.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, 14);
+                posters.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, CARD_GAP_DP);
             }
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            plp.topMargin = Itv.dp(this, 14);
-            home.addView(posters, plp);
+            addRow(posters, 10);
 
             RowList appRow = new RowList(this, "应用");
-            for (final AppRepository.Entry e : apps) {
-                AppIconView icon = new AppIconView(this, e.label, e.icon, Itv.tileColor(e.pkg));
-                icon.setClickable(true);
-                icon.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        launch(e);
-                    }
-                });
-                View item = appRow.addItem(icon, 112, -1, 8);
-                if (defaultFocus == null) {
-                    defaultFocus = item;
-                }
+            for (AppRepository.Entry e : apps) {
+                appRow.addItem(appTile(e), TILE_W_DP, -1, TILE_GAP_DP);
             }
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            alp.topMargin = Itv.dp(this, 12);
-            home.addView(appRow, alp);
+            AppIconView all = new AppIconView(this, "全部应用", "apps", Itv.COLOR_OVERLAY);
+            all.setClickable(true);
+            all.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, AppsActivity.class));
+                }
+            });
+            appRow.addItem(all, TILE_W_DP, -1, TILE_GAP_DP);
+            addRow(appRow, 4);
         } else {
-            // T3/T4 compact: 4-column grid, single-line big icons, no banner, no video card.
-            ScrollView sv = new ScrollView(this);
-            sv.setVerticalScrollBarEnabled(false);
+            // T3/T4 compact: 4-column grid of 80dp icons (no shelves).
             LinearLayout grid = new LinearLayout(this);
             grid.setOrientation(LinearLayout.VERTICAL);
+            grid.setClipChildren(false);
             LinearLayout row = null;
             for (int i = 0; i < apps.size(); i++) {
                 if (i % 4 == 0) {
                     row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setClipChildren(false);
                     grid.addView(row, new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                 }
-                final AppRepository.Entry e = apps.get(i);
-                AppIconView icon = new AppIconView(this, e.label, e.icon, Itv.tileColor(e.pkg));
-                icon.setClickable(true);
-                icon.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        launch(e);
-                    }
-                });
-                FocusFrame ff = FocusFrame.wrap(this, icon);
+                AppRepository.Entry e = apps.get(i);
+                View tile = appTile(e);
+                FocusFrame ff = FocusFrame.wrap(this, tile, Itv.FOCUS_SCALE_TILE);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 lp.topMargin = Itv.dp(this, 10);
-                lp.bottomMargin = Itv.dp(this, 6);
+                lp.bottomMargin = Itv.dp(this, 10);
                 row.addView(ff, lp);
                 if (defaultFocus == null) {
-                    defaultFocus = icon;
+                    defaultFocus = tile;
                 }
             }
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            glp.topMargin = Itv.dp(this, 14);
-            sv.addView(grid, glp);
-            home.addView(sv, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            glp.topMargin = Itv.dp(this, 12);
+            home.addView(grid, glp);
         }
+    }
+
+    private void addRow(View row, int topMarginDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Itv.dp(this, topMarginDp);
+        home.addView(row, lp);
+    }
+
+    private View appTile(final AppRepository.Entry e) {
+        AppIconView icon = new AppIconView(this, e.label, e.icon, Itv.tileColor(e.pkg));
+        icon.setTag(e.pkg);
+        icon.setClickable(true);
+        icon.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                launch(e);
+            }
+        });
+        return icon;
     }
 
     private View buildClockBar() {
@@ -290,13 +319,14 @@ public final class HomeActivity extends Activity {
                 startActivity(new Intent(HomeActivity.this, SourceActivity.class));
             }
         });
-        FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip);
+        // set the tonal listener BEFORE wrapping so FocusFrame chains it instead of replacing it
         sourceChip.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
                 v.setBackground(Itv.roundRect(hasFocus ? Itv.COLOR_OVERLAY : Itv.COLOR_CARD, 8, HomeActivity.this));
             }
         });
+        FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip, Itv.FOCUS_SCALE_CHIP);
         if (defaultFocus == null) {
             defaultFocus = sourceChip;
         }
@@ -307,28 +337,6 @@ public final class HomeActivity extends Activity {
         handler.removeCallbacks(clockTick);
         handler.postDelayed(clockTick, 30000);
         return bar;
-    }
-
-    private View buildBanner() {
-        CardBanner banner = new CardBanner(this,
-                "应用库", "共 " + apps.size() + " 个应用 · 按 OK 查看全部", "ITV · 应用", 0xFF1B2A4A, 0xFF16161C);
-        banner.setClickable(true);
-        banner.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, AppsActivity.class));
-            }
-        });
-        FocusFrame frame = FocusFrame.wrap(this, banner);
-        frame.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        banner.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View v, boolean hasFocus) {
-                // FocusFrame draws the white outline; banner keeps its gradient.
-            }
-        });
-        return frame;
     }
 
     private void updateClock() {
@@ -362,16 +370,45 @@ public final class HomeActivity extends Activity {
 
     private void launch(AppRepository.Entry e) {
         try {
+            AppRepository.recordLaunch(this, e);
+            pendingFocusPkg = e.pkg;
+            refreshOnResume = true;
             startActivity(AppRepository.launchIntent(e));
         } catch (Throwable t) {
             osd.toast("无法启动 " + e.label);
         }
     }
 
+    /** After returning from an app, re-rank 常用应用 and keep focus on the app just used. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (built && refreshOnResume) {
+            refreshOnResume = false;
+            load(false);
+        }
+    }
+
     private void focusDefault() {
         View cur = getCurrentFocus();
         if (cur != null && cur.isAttachedToWindow()) {
+            focusedPkg = cur.getTag() instanceof String ? (String) cur.getTag() : null;
             return;
+        }
+        if (pendingFocusPkg != null && home != null) {
+            View v = home.findViewWithTag(pendingFocusPkg);
+            pendingFocusPkg = null;
+            if (v != null && v.isAttachedToWindow()) {
+                v.requestFocus();
+                return;
+            }
+        }
+        if (focusedPkg != null && home != null) {
+            View v = home.findViewWithTag(focusedPkg);
+            if (v != null && v.isAttachedToWindow()) {
+                v.requestFocus();
+                return;
+            }
         }
         if (defaultFocus != null && defaultFocus.isAttachedToWindow()) {
             defaultFocus.requestFocus();

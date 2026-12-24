@@ -6,6 +6,9 @@
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
 
+    <!-- privileged on the ITV image (allowlisted in privapp-permissions-itv.xml) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

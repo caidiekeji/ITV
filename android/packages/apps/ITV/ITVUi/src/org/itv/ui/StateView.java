@@ -68,7 +68,8 @@ public final class StateView extends FrameLayout {
         t.setGravity(Gravity.CENTER);
         c.addView(t);
         if (retry != null) {
-            TextView btn = Itv.text(getContext(), retryLabel == null ? "重试" : retryLabel, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
+            // dark label on accent = 5.9:1; focused swaps to light fill + dark label = 17.9:1
+            final TextView btn = Itv.text(getContext(), retryLabel == null ? "重试" : retryLabel, Itv.SP_SUBTITLE, Itv.COLOR_BG, true);
             btn.setFocusable(true);
             btn.setFocusableInTouchMode(false);
             btn.setPadding(Itv.dp(getContext(), 24), Itv.dp(getContext(), 12), Itv.dp(getContext(), 24), Itv.dp(getContext(), 12));
@@ -78,6 +79,8 @@ public final class StateView extends FrameLayout {
                 @Override
                 public void onFocusChange(View v, boolean hasFocus) {
                     v.setBackground(Itv.roundRect(hasFocus ? Itv.COLOR_TEXT : Itv.COLOR_ACCENT, 12, v.getContext()));
+                    btn.setTextColor(Itv.COLOR_BG);
+                    Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_CHIP);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

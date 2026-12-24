@@ -33,7 +33,7 @@ public final class Launcher4Activity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        col.addView(LegacyUi.title(this, "ITV 桌面 4"));
+        col.addView(LegacyUi.title(this, "桌面 4"));
         col.addView(LegacyUi.note(this, "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
                 + ") · 兼容套件（应用覆盖通道）", LegacyUi.TEXT2));
 
@@ -68,7 +68,7 @@ public final class Launcher4Activity extends Activity {
                 if (i != null) {
                     startActivity(i);
                 } else {
-                    Toast.makeText(Launcher4Activity.this, "未安装 ITV 设置（需 Android 5.0+）", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(Launcher4Activity.this, "当前系统不含设置应用（需 Android 5.0+）", Toast.LENGTH_SHORT).show();
                 }
             }
         });

@@ -40,7 +40,10 @@ public final class SettingsActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Itv.COLOR_BG);
         sv.setVerticalScrollBarEnabled(false);
+        sv.setClipChildren(false);
+        sv.setClipToPadding(false);
         LinearLayout col = SettingRow.container(this);
+        col.setClipChildren(false);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 32), Itv.dp(this, 48), Itv.dp(this, 32));
 
         LinearLayout title = Itv.titleRow(this, "gear", "设置");
@@ -56,9 +59,10 @@ public final class SettingsActivity extends Activity {
             if (i % 2 == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setClipChildren(false);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = Itv.dp(this, 14);
+                rlp.bottomMargin = Itv.dp(this, 16);
                 col.addView(row, rlp);
             }
             SettingTile tile = new SettingTile(this, s[3], s[1], s[2]);
@@ -73,9 +77,9 @@ public final class SettingsActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             if (i % 2 == 0) {
-                lp.rightMargin = Itv.dp(this, 7);
+                lp.rightMargin = Itv.dp(this, 10);
             } else {
-                lp.leftMargin = Itv.dp(this, 7);
+                lp.leftMargin = Itv.dp(this, 10);
             }
             row.addView(tile, lp);
             if (focus == null) {

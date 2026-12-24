@@ -37,6 +37,7 @@ public final class OptionRow extends LinearLayout {
             public void onFocusChange(android.view.View v, boolean hasFocus) {
                 v.setBackground(Itv.roundRect(hasFocus ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.35f)
                         : Itv.COLOR_CARD, 12, v.getContext()));
+                Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_ROW);
             }
         });
     }

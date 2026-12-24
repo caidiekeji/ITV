@@ -9,7 +9,8 @@ import android.widget.TextView;
 /**
  * Hub tile: icon tile (44dp tonal box) + title (18sp bold) + subtitle (12sp), radius 16.
  * Used by the Settings hub 2-column grid so 8 sections are scannable on one TV screen
- * instead of eight equal-weight full-width rows.
+ * instead of eight equal-weight full-width rows. Focus = 1.06x scale + 8dp lift + tonal fill
+ * (no outline); subtitle brightens to COLOR_TEXT_ON_FOCUS so it keeps >= 4.5:1 on the fill.
  */
 public final class SettingTile extends LinearLayout {
     private final IconView icon;
@@ -66,6 +67,8 @@ public final class SettingTile extends LinearLayout {
                 iconBox.setBackground(Itv.roundRect(focused ? Itv.COLOR_ACCENT : Itv.COLOR_OVERLAY, 12, getContext()));
                 icon.setColor(focused ? Itv.COLOR_TEXT : Itv.COLOR_ACCENT);
                 title.setTextColor(Itv.COLOR_TEXT);
+                subtitle.setTextColor(focused ? Itv.COLOR_TEXT_ON_FOCUS : Itv.COLOR_TEXT2);
+                Itv.focusScale(v, focused, Itv.FOCUS_SCALE_TILE);
             }
         });
     }

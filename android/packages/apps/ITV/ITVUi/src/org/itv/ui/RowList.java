@@ -8,75 +8,106 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Horizontal row: no wrapping, long-press accel not required for D-pad, edge press stays put
- * (LinearLayout focus search finds no neighbour past the edge, so focus never wraps).
+ * A TV shelf: title (18sp bold) + horizontal row of cards. Layout follows the Android TV card
+ * spacing token (20dp between cards, 16dp between app tiles); the scroll view carries 10dp inner
+ * padding top/bottom/left/right so a focused card scaled 1.10x (overflow <= 7dp) is never clipped,
+ * and scrolls smoothly (250ms) so the focused card can never end up under the shelf edge.
  */
 public final class RowList extends LinearLayout {
-    private final HorizontalScrollView scroll;
+    public static final int PAD_DP = 10;
     private final LinearLayout items;
+    private final SmoothRow scroll;
+    private final TextView title;
 
-    public RowList(Context c, String title) {
+    public RowList(Context c, String titleText) {
         super(c);
         setOrientation(VERTICAL);
-        if (title != null && !title.isEmpty()) {
-            TextView t = Itv.text(c, title, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = Itv.dp(c, 10);
-            addView(t, lp);
-        }
-        scroll = new HorizontalScrollView(c);
+        setClipChildren(false);
+        setClipToPadding(false);
+        title = Itv.text(c, titleText, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.leftMargin = Itv.dp(c, PAD_DP + 2);
+        tlp.bottomMargin = Itv.dp(c, 4);
+        addView(title, tlp);
+
+        scroll = new SmoothRow(c);
         scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setFocusable(false);
         scroll.setClipChildren(false);
         scroll.setClipToPadding(false);
-        scroll.setPadding(Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6));
+        scroll.setSmoothScrollingEnabled(true);
+        int pad = Itv.dp(c, PAD_DP);
+        scroll.setPadding(pad, pad, pad, pad);
         items = new LinearLayout(c);
         items.setOrientation(HORIZONTAL);
-        items.setFocusable(false);
         items.setClipChildren(false);
-        scroll.addView(items, new HorizontalScrollView.LayoutParams(
+        items.setClipToPadding(false);
+        scroll.addView(items, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Add a focusable item; width/height in dp (<=0 means wrap content). */
-    public View addItem(View content, int widthDp, int heightDp, int endMarginDp) {
+    /** Adds a card at the default scale (1.10 for cards/tiles) and returns the wrapped content. */
+    public View addItem(View content, int widthDp, int heightDp, int gapDp) {
+        return addItem(content, widthDp, heightDp, gapDp, Itv.FOCUS_SCALE_CARD);
+    }
+
+    public View addItem(View content, int widthDp, int heightDp, int gapDp, float focusScale) {
         Context c = getContext();
-        FocusFrame frame = new FocusFrame(c);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+        FocusFrame frame = FocusFrame.wrap(c, content, focusScale);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 widthDp > 0 ? Itv.dp(c, widthDp) : ViewGroup.LayoutParams.WRAP_CONTENT,
                 heightDp > 0 ? Itv.dp(c, heightDp) : ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.rightMargin = Itv.dp(c, endMarginDp);
-        frame.setLayoutParams(flp);
-        frame.addView(content, new FocusFrame.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        frame.bind(content);
-        items.addView(frame);
+        lp.rightMargin = Itv.dp(c, gapDp);
+        items.addView(frame, lp);
         return content;
     }
 
-    public void addRaw(View v) {
-        items.addView(v);
+    public void setTitle(String s) {
+        title.setText(s);
     }
 
-    public View firstFocusable() {
-        for (int i = 0; i < items.getChildCount(); i++) {
-            View f = items.getChildAt(i);
-            if (f instanceof FocusFrame) {
-                for (int j = 0; j < ((ViewGroup) f).getChildCount(); j++) {
-                    View child = ((ViewGroup) f).getChildAt(j);
-                    if (child.isFocusable()) {
-                        return child;
-                    }
-                }
-            }
-        }
-        return null;
+    public void setTitleColor(int color) {
+        title.setTextColor(color);
+    }
+
+    public LinearLayout items() {
+        return items;
     }
 
     public int itemCount() {
         return items.getChildCount();
+    }
+
+    /** First focusable content (used as default focus). */
+    public View firstFocusable() {
+        return firstItem();
+    }
+
+    public View firstItem() {
+        if (items.getChildCount() == 0) {
+            return null;
+        }
+        ViewGroup f = (ViewGroup) items.getChildAt(0);
+        return f.getChildCount() > 0 ? f.getChildAt(0) : f;
+    }
+
+    private static final class SmoothRow extends HorizontalScrollView {
+        SmoothRow(Context c) {
+            super(c);
+        }
+
+        @Override
+        public void requestChildFocus(View child, View focused) {
+            int before = getScrollX();
+            super.requestChildFocus(child, focused);
+            int target = getScrollX();
+            if (target != before) {
+                // super jumped straight to the target: rewind, then animate there (250ms)
+                scrollTo(before, getScrollY());
+                smoothScrollTo(target, 0);
+            }
+        }
     }
 }

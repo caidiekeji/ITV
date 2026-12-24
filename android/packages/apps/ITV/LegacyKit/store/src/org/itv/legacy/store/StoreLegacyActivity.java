@@ -35,7 +35,7 @@ public final class StoreLegacyActivity extends Activity {
         LegacyUi.setupWindow(getWindow());
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(LegacyUi.title(this, "ITV 商店 4"));
+        col.addView(LegacyUi.title(this, "商店 4"));
         col.addView(LegacyUi.note(this, "仅显示已签名校验且与当前系统兼容的应用；安装前校验 SHA-256。",
                 LegacyUi.TEXT2));
         setContentView(LegacyUi.page(this, col));
@@ -85,7 +85,7 @@ public final class StoreLegacyActivity extends Activity {
 
     private void downloadAndInstall(final LegacyCatalog.App a) {
         if (Build.VERSION.SDK_INT >= 24) {
-            Toast.makeText(this, "Android 7.0+ 请使用新版 ITV 商店（需 Android 5.0+）", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Android 7.0+ 请使用新版商店（需 Android 5.0+）", Toast.LENGTH_LONG).show();
             return;
         }
         Toast.makeText(this, "开始下载 " + a.name, Toast.LENGTH_SHORT).show();

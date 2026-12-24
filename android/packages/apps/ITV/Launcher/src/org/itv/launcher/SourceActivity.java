@@ -85,6 +85,7 @@ public final class SourceActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 36), Itv.dp(this, 48), Itv.dp(this, 36));
         TextView title = Itv.text(this, "选择信号源", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         col.addView(title);
@@ -102,6 +103,7 @@ public final class SourceActivity extends Activity {
                 public void onFocusChange(View v, boolean hasFocus) {
                     v.setBackground(Itv.roundRect(hasFocus ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.4f)
                             : Itv.COLOR_CARD, 12, v.getContext()));
+                    Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_ROW);
                 }
             });
             row.setOnClickListener(new View.OnClickListener() {

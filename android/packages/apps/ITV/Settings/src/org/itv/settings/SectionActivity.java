@@ -434,7 +434,7 @@ public final class SectionActivity extends Activity {
             }
             sb.append(e.getKey()).append("→").append(e.getValue());
         }
-        addRow("当前按键映射", "ITV 应用内生效", sb.toString(), null);
+        addRow("当前按键映射", "系统应用内生效", sb.toString(), null);
         SettingRow remap = addRow("按键重映射", "按下遥控键绑定到指定动作", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {

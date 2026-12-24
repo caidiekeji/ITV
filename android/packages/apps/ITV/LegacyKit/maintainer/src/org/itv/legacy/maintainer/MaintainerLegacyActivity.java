@@ -21,7 +21,7 @@ public final class MaintainerLegacyActivity extends Activity {
         LegacyUi.setupWindow(getWindow());
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(LegacyUi.title(this, "ITV 维护 4"));
+        col.addView(LegacyUi.title(this, "维护 4"));
         col.addView(LegacyUi.note(this,
                 "Android 4.x 受系统限制：Recovery 回滚与自动拉起需刷机解锁/系统签名；本页提供状态、自检与日志导出。",
                 LegacyUi.TEXT2));
