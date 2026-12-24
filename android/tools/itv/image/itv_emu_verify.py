@@ -390,6 +390,9 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         # 6b) SELinux labels on everything itv-image created (enforcing Android denies priv_app unlabeled files)
         rc, lsz = emu.adb_sh(["shell", "ls -Zd " + " ".join(SELINUX_PROBE)], timeout=30)
         rows = [l.strip() for l in lsz.splitlines() if l.strip()]
+        if "u:object_r" not in lsz:                      # ls without -Z support: fall back to toybox stat
+            rc, lsz = emu.adb_sh(["shell", "stat -c '%C %n' " + " ".join(SELINUX_PROBE)], timeout=30)
+            rows = [l.strip() for l in lsz.splitlines() if l.strip()]
         unl = [l for l in rows if SELINUX_LABEL not in l]
         check("selinux_labels", not unl and len(rows) >= 12,
               "%d paths labeled %s" % (len(rows), SELINUX_LABEL) if not unl and len(rows) >= 12
