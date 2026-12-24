@@ -102,14 +102,19 @@ class Emulator:
 
     def create_avd(self):
         self.out.mkdir(parents=True, exist_ok=True)
-        if self.avd_dir().exists():
-            shutil.rmtree(str(self.avd_dir()), ignore_errors=True)
-        p = subprocess.run([self.avdmanager, "create", "avd", "-n", self.avd, "-k", SYSTEM_IMAGE_KEY, "--force"],
+        avd_dir = self.avd_dir()
+        avd_dir.parent.mkdir(parents=True, exist_ok=True)
+        if avd_dir.exists():
+            shutil.rmtree(str(avd_dir), ignore_errors=True)
+        # -p pins the AVD directory so we never depend on avdmanager's default location
+        p = subprocess.run([self.avdmanager, "create", "avd", "-n", self.avd, "-k", SYSTEM_IMAGE_KEY,
+                            "-p", str(avd_dir), "--force"],
                            input="no\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                            timeout=180, env=self.env)
-        if p.returncode != 0:
-            raise EmuError("avdmanager create failed:\n" + p.stdout[-1500:])
-        cfg = self.avd_dir() / "config.ini"
+        if p.returncode != 0 or not avd_dir.is_dir():
+            raise EmuError("avdmanager create failed (rc=%s, dir=%s, exists=%s):\n%s" % (
+                p.returncode, avd_dir, avd_dir.is_dir(), p.stdout[-2000:]))
+        cfg = avd_dir / "config.ini"
         text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
         overrides = {
             "hw.lcd.width": "1920", "hw.lcd.height": "1080", "hw.lcd.density": "240",
