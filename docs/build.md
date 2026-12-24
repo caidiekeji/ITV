@@ -50,7 +50,23 @@
 GitHub push protection 会拦截裸私钥文件，因此私有 PEM 以 base64（`.pem.b64`）入库，
 `scripts/load_keys.sh` 在构建前解码为 `keys/*.pem`（已 gitignore）。
 
-## AOSP 源码构建（通道 D，未在 CI 验证）
+## 完整系统镜像（itv-image，CI 构建 + 模拟器真实启动）
+
+对 AOSP 系统镜像（raw ext4 或带 `system` 分区的 GPT 磁盘镜像，例如 `system-images;android-28;default;x86_64` 的 `system.img`）做**原位**修改：
+删原厂桌面、注入 7 个主 APK + 开机动画 + priv-app 白名单 + init.itv.rc + keylayout、向 `/system/build.prop` 追加 `ro.itv.*` 属性，
+不改变容器尺寸与 GPT 布局，校验（逐文件回读 sha256 + `e2fsck -fn`）通过后输出 `itv-<ver>-<target>-user-system.img`。
+细节、验证项与边界见 `docs/image.md`。
+
+| 步骤 | 命令 | 说明 |
+|------|------|------|
+| 装模拟器与 API 28 系统镜像 | `sdkmanager "platform-tools" "emulator" "system-images;android-28;default;x86_64"` | CI 需 `/dev/kvm` 才能启动验证 |
+| 构建镜像 | `python3 android/tools/itv/image/itv_image.py build --base <system.img> --apks out/apk --out out/image` | 输出镜像 + manifest + CHANGELOG + FLASH + 21 份 SoC profile |
+| 启动验证 | `python3 android/tools/itv/image/itv_emu_verify.py --image out/image/itv-5.0.0-x86_64-user-system.img --out out/image` | 模拟器冷启动 → 断言 → 真机截图 → `boot-verify.json` |
+| 打包 | `itv_packaging.py`（自动带上 `out/image/*.img.gz` 与截图） | 发布目录含镜像 gz、变更清单、刷写说明、真机截图、SHA256SUMS |
+
+单测：`tests/test_image.py`（合成 ext4/GPT 夹具：raw/GPT 容器、GPT 外层字节不变、缺 APK/非 ext4/无桌面/无空间拒绝、21 份 profile）。
+
+## AOSP 源码构建（通道 D，需厂商 BSP）
 
 `android/packages/apps/ITV/Android.bp` 定义 11 个 `android_app`（platform 签名、priv-app、overrides 原 Launcher/Provision）。
 构建前运行 `python3 scripts/sync_aosp_assets.py` 把 catalog 与公钥拷入 `Store/assets`、`Ota/assets`（gitignored）。

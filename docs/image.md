@@ -1,0 +1,67 @@
+# 系统镜像（itv-image + 启动验证）
+
+## 一句话
+
+CI 每次都产出一个**完整的、可启动的 ITV OS 系统镜像** `itv-5.0.0-x86_64-user-system.img`
+（AOSP Android 9 / API 28 底座 + ITV 7 个主应用 + 开机动画 + 权限白名单 + keylayout + init + `ro.itv.*` 属性），
+并在 GitHub Actions 里用 Android 模拟器（KVM）**真实启动它**、逐项校验、截取真机截图。
+
+| 项 | 值 |
+|---|---|
+| 基底 | `system-images;android-28;default;x86_64`（AOSP 9，Google 官方 `x86_64-28_r04.zip`，sha256 见 manifest） |
+| 容器 | raw GPT 磁盘（1MB 保留区 + 单分区 `system` ext4），与基底字节布局一致，可直接 `-system` 启动或 `fastboot flash system` |
+| 体积 | 2,686,451,712 B（原始）/ 约 588 MB（`.img.gz`） |
+| 产物 | `itv-5.0.0-x86_64-user-system.img.gz`、`itv-5.0.0-image-manifest.json`、`itv-5.0.0-image-CHANGELOG.md`、`itv-5.0.0-image-FLASH.txt`、`real-*.png`（模拟器真机截图）、`boot-verify.json` |
+| 目标命名 | `itv-<ver>-<target>-user`（PRD「一 SoC 一镜像」的 CI 参考目标；SoC 真机目标走通道 D + BSP） |
+
+## 镜像里装了什么（`CHANGELOG.md` 为逐项清单）
+
+- `/system/priv-app/<Id>/<Id>.apk`：ITVLauncher / ITVSettings / ITVStore / ITVMaintainer / ITVOta / ITVDiag / ITVSetup
+- `/system/media/bootanimation.zip`：开机动画（1920×1080@30fps 54 帧 = 1.80s，STORED）
+- `/system/etc/permissions/privapp-permissions-itv.xml`：按 APK 清单自动生成的 priv-app 白名单（API 28 强制）
+- `/system/etc/init/init.itv.rc`、`/system/usr/keylayout/Vendor_0001_Product_0001.kl`
+- `/system/build.prop` 追加：`ro.itv.version / ro.itv.image / ro.itv.soc / ro.itv.channel / ro.itv.build_commit`（原有属性逐行保留）
+- 删除原厂桌面 `Launcher3QuickStep`（单一 HOME）；保留 AOSP 的 SdkSetup / Provision / ManagedProvisioning / Settings（置备与回退主页），
+  首启顺序为 SdkSetup(priority 3) 完成置备并自禁用 → Provision(1) → ITVLauncher(0) 接管桌面。
+
+## 构建
+
+```bash
+python3 android/tools/itv/image/itv_image.py build \
+  --base "$ANDROID_SDK_ROOT/system-images/android-28/default/x86_64/system.img" \
+  --apks out/apk --out out/image --version 5.0.0
+```
+
+- 不重打包外部工具链：`itv_image.py` 复用 `itv_repack` 的 debugfs/e2fsck 封装与 `patch_build_prop`；
+- 安全红线与 `itv-repack` 一致：GPT/保留区/其他分区不动、容器尺寸不变、写前检查空闲空间（不足即 `E_NO_SPACE`，不 resize 不截断）、
+  注入文件逐个回读 size+sha256、`e2fsck -fn` 必须干净、任何失败删除半成品；
+- 每次构建还会输出 `profiles/<vendor>_<soc>.json` × 21：每个 SoC 的 `aosp_lunch`、`ro.itv.*` 属性、设备目录，
+  即「一 SoC 一镜像」的通道 D 产物契约。
+
+## 真实启动验证（`itv_emu_verify.py`）
+
+CI 在 ubuntu-latest 上开 KVM、装 `emulator` + `platform-tools` + API 28 系统镜像，把构建出的 `.img` 换进 SDK 系统镜像目录，
+以 1920×1080 / 240dpi / landscape AVD 冷启动（`-no-window -gpu swiftshader_indirect`），然后断言：
+
+| 检查 | 说明 |
+|---|---|
+| `build_props` | `getprop` 读到的每个 `ro.itv.*` == 构建时写入值（证明启动的就是我们的镜像） |
+| `android_sdk` | `ro.build.version.sdk=28` |
+| `itv_packages_installed` | `pm list packages -s` 含全部 7 个 `org.itv.*` 系统包 |
+| `stock_launcher_removed` / `home_is_itv_launcher` | `com.android.launcher3` 不存在，HOME 解析为 `org.itv.launcher/.HomeActivity` |
+| `resumed_is_itv_home` | 前台 Activity 是 ITVLauncher |
+| `bootanimation_in_image` / `launcher_apk_in_image` | 设备内 `sha256sum` 与构建产物一致 |
+| `device_provisioned` | 首启置备已完成（`device_provisioned=1`） |
+| `launcher_process_alive` / `no_itv_crash` | 桌面进程存活、crash buffer 无 ITV 记录 |
+| `screenshots_captured` | 真机截图 8 张：桌面 / 桌面焦点下移 / 设置 / 商店 / 升级 / 诊断 / 维护 / 首启 |
+
+结果写入 `out/image/boot-verify.json`，截图在 `out/image/screenshots/real-*.png`。
+
+## 边界（如实）
+
+- 这是 **x86_64 参考镜像**：用于证明 ITV OS 系统层（应用 + 配置 + 开机动画）能组成一个真实可启动的 Android 系统。
+- Amlogic / Rockchip / Allwinner / HiSilicon 的 **21 个 SoC 真机整机镜像**（bootloader / dtb / kernel / vendor）仍需厂商 BSP 源码树，
+  公开 CI 无法凭空构建；设备树（`android/device/itv/`）、`Android.bp`、`itv_<soc>.mk` 属性契约与 `profiles/*.json` 已就绪，
+  有 BSP 的机器上 `lunch itv_<soc>-user && make` 即可产出整机镜像。
+- 模拟器验证覆盖：冷启动、系统属性/包/单一 HOME/注入文件、截图；**不覆盖**：真机刷机、断电感官、真实遥控器红外、性能与开机耗时实测。
+- 开机动画在镜像内按哈希校验，但无头模拟器用 `-no-boot-anim` 加速启动，动画逐帧播放未在模拟器录制。

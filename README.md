@@ -10,15 +10,17 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 |----|------|
 | 11 个 APK（7 主应用 + 4 Legacy Kit） | ✅ 真实编译、签名(v1+v2)、zipalign；字节级可复现（本地 = CI 的 sha256 一致）；产物见 CI artifacts |
 | UI 设计系统 + SVG 图标体系（`design/`） | ✅ 23 个 UI 线形图标（Path 自绘 `IconView` + `SvgPathParser`，无 VectorDrawable）+ 7 个独立启动图标（5 密度 PNG）；16 张 1920×1080 渲染预览（**HTML 1:1 复刻，非真机截图**） |
-| 开机动画（FR-14 ≤2s） | ✅ `bootanimation.zip` 1920×1080@30fps 54 帧 = 1.80s，STORED、固定时间戳；已接 `device.mk` 与发布包；**未在真机验证播放** |
+| 开机动画（FR-14 ≤2s） | ✅ `bootanimation.zip` 1920×1080@30fps 54 帧 = 1.80s，STORED、固定时间戳；已打进系统镜像 `/system/media/bootanimation.zip`（启动后哈希校验）；**逐帧播放未在真机验证** |
 | Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 40 项全过（含 SvgPathParser 7 项），行覆盖 92.7%（阈值 70%） |
 | Python 主机工具单测 | ✅ probe/route/repack/ota/store/gates/bringup/packaging/flash 等，合成夹具 |
 | 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；条目全部 `verified:false`（未校验不上架） |
 | 主机侧工具 | ✅ itv-probe / route / compat / repack / ota-pack / flash / diag / sizegate / packaging / bringup |
 | device/itv 四家 21 个 SoC 配置层 + template + common | ✅ 已生成（**参考配置，未在真机验证**） |
 | OTA 包（kind=app） | ✅ 签名并自校验；设备端恢复需系统签名/真机验证 |
-| AOSP+BSP 系统镜像（通道 D） | ❌ 未构建：需要厂商 BSP 源码树，CI 只产应用层与主机工具 |
-| 真机刷机 / 断电 50 次 / 实机性能 | ❌ 未验证（CI 无真机） |
+| 完整系统镜像（AOSP API 28 x86_64 底座 + ITV 全套件 + 开机动画） | ✅ CI 产出 `itv-5.0.0-x86_64-user-system.img`（raw GPT/ext4 system 分区，约 588MB gz）；e2fsck 干净、12 项注入文件逐一回读 sha256 校验；构建脚本 `android/tools/itv/image/itv_image.py` |
+| 镜像真实启动验证 + 真机截图 | ✅ CI 用 KVM 启动 Android 模拟器真实引导该镜像：`ro.itv.*` 属性、7 个系统包、单一 HOME、注入文件哈希、置备完成、无崩溃；截 8 张启动后真机截图（`boot-verify.json` + `real-*.png`） |
+| 厂商 BSP 整机镜像（21 SoC：bootloader/dtb/kernel + system） | ❌ 未构建：需厂商 BSP 源码树；`device/itv` 21 份配置 + `out/image/profiles/*.json` 为通道 D 产物契约 |
+| 真机刷机 / 断电 50 次 / 实机性能 | ❌ 未验证（CI 无真机；仅模拟器启动验证） |
 | 24 款商店应用的真实 APK 下载校验 | ❌ 未做（全部 pending） |
 
 ## 快速开始
@@ -36,6 +38,8 @@ bash scripts/run_java_tests.sh               # JUnit + JaCoCo 覆盖率
 python3 android/tools/itv/gates/itv_lint.py
 python3 android/tools/itv/gates/itv_soc_purity.py
 python3 android/tools/itv/sizegate/itv_sizegate.py --tier T1
+# 完整系统镜像（需 AOSP API 28 x86_64 系统镜像；启动验证另需模拟器 + KVM，见 docs/image.md）
+python3 android/tools/itv/image/itv_image.py build --base <sdk system.img> --apks out/apk --out out/image
 python3 android/tools/itv/packaging/itv_packaging.py --patch-date 2026-12-01   # -> out/release/5.0.0/
 ```
 
@@ -59,5 +63,5 @@ design/            UI 设计源：SVG 图标 / 开机动画 / 渲染预览（见
 .github/workflows/ CI
 ```
 
-文档索引：`design/README.md`、`design/bootanim/README.md`、`docs/architecture.md`、`build.md`、`lanes.md`、`compatibility.md`、`device-support.md`、
+文档索引：`design/README.md`、`design/bootanim/README.md`、`docs/image.md`、`docs/architecture.md`、`build.md`、`lanes.md`、`compatibility.md`、`device-support.md`、
 `brick-recovery.md`、`store.md`、`llm-protocol.md`、`community.md`。

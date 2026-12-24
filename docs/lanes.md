@@ -5,7 +5,7 @@
 | A | 外置启动 SD/USB | 设备上报 `storage.sd_boot`/`usb_boot` 且厂商通道矩阵包含 A | `itv-probe` → `itv-route` → `itv-flash` | 95 |
 | B | 原厂固件重打包 | 有原厂 system 镜像；`secboot.avb && !verity_disablable` 时不推荐 | `itv-repack` | 85 |
 | C | Vendor Overlay | API ≥ 26 且厂商支持（Rockchip/Allwinner） | 路由与配置（`device.mk`/overlay） | 90 |
-| D | 源码构建 | 厂商有 BSP（Amlogic/Rockchip/Allwinner） | AOSP + `device/itv` + `Android.bp` | 100 |
+| D | 源码构建 | 厂商有 BSP（Amlogic/Rockchip/Allwinner） | AOSP + `device/itv` + `Android.bp` + `itv-image` | 100 |
 | E | 应用覆盖 | Android 4.0+（API ≥ 14），永远在列表中 | 11 个 APK + Legacy Kit | 55 |
 
 选择顺序：安全优先 `A > C > B > D > E`；保真优先 `D > A > C > B > E`。
@@ -45,3 +45,11 @@ zip 内容：`manifest.json`、`manifest.sig`（RSA-SHA256，对 manifest 原始
 
 只生成刷写计划/脚本（备份 → 校验 → 刷 system → 还原），不直接操作设备；通道 B 只允许 `system` 分区；
 通道不可用时拒绝（退出码 2）。真正刷机需要真机与 fastboot/厂商工具。
+
+## itv-image（通道 D 的 CI 可执行部分）
+
+`android/tools/itv/image/itv_image.py` 在干净 AOSP API 28 底座上原位组装 ITV 完整系统镜像（7 APK + 开机动画 + 权限白名单 +
+init + keylayout + `ro.itv.*` 属性，删原厂桌面），产物 `itv-<ver>-<target>-user-system.img`（raw GPT/ext4，可 `fastboot flash system`
+或在模拟器启动）；`itv_emu_verify.py` 用 KVM 启动模拟器做真实启动验证与真机截图。21 个 SoC 的通道 D 产物契约（`lunch` 名、属性、
+设备目录）由 `out/image/profiles/<vendor>_<soc>.json` 给出；厂商 BSP（bootloader/dtb/kernel）整机镜像仍需 BSP 源码树。
+详见 `docs/image.md`。

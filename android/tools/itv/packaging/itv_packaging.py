@@ -11,9 +11,15 @@ Runs the gates, builds a signed app-suite OTA, and writes out/release/<version>/
   manifest.json           component list with sha256 + honest verification status
   SHA256SUMS.txt          checksums of every file in the directory
 
+  itv-<ver>-<target>-user-system.img.gz  complete system image (when out/image was built + boot-verified)
+  itv-<ver>-image-*.json/md/txt         image manifest, change list, flash notes
+  real-*.png                            real screenshots captured from the emulator-booted image
+
 Honest status flags are recorded, never faked:
-  aosp_image.built=false  — full AOSP+BSP image build needs the vendor BSP tree (not in this CI)
-  device_test.tested=false — no physical device in CI
+  aosp_image.built        — true only when the image is actually present in out/image
+  aosp_image.boot_verified — true only when out/image/boot-verify.json says all emulator checks passed
+  aosp_image.not_built    — vendor BSP whole-device images (bootloader/dtb/kernel) are still not built
+  device_test.tested=false — no physical TV box in CI
   store.verified_apps     — count of verified store entries (currently 0: seeds are pending)
 Exit 1 if any gate fails.
 """
@@ -154,6 +160,29 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
         bootanim_info = {"file": dst.name, "sha256": sha256_file(dst), "size": dst.stat().st_size}
         components.append({"name": dst.name, "sha256": bootanim_info["sha256"], "size": bootanim_info["size"]})
 
+    # complete system image (built + boot-verified in CI) — optional, only present on CI runners
+    image_dir = ROOT / "out" / "image"
+    image_info, verify_info, shots = None, None, []
+    img_gz = sorted(image_dir.glob("itv-%s-*-user-system.img.gz" % version))
+    if img_gz:
+        src = img_gz[0]
+        dst = rel_dir / src.name
+        shutil.copyfile(src, dst)
+        image_info = {"file": dst.name, "sha256": sha256_file(dst), "size": dst.stat().st_size}
+        components.append({"name": dst.name, "sha256": image_info["sha256"], "size": image_info["size"]})
+        for extra, dst_name in (("manifest.json", "itv-%s-image-manifest.json" % version),
+                                ("CHANGELOG.md", "itv-%s-image-CHANGELOG.md" % version),
+                                ("FLASH.txt", "itv-%s-image-FLASH.txt" % version)):
+            ex = image_dir / extra
+            if ex.is_file():
+                shutil.copyfile(ex, rel_dir / dst_name)
+        for shot in sorted((image_dir / "screenshots").glob("real-*.png")):
+            shutil.copyfile(shot, rel_dir / shot.name)
+            shots.append(shot.name)
+    vpath = image_dir / "boot-verify.json"
+    if vpath.is_file():
+        verify_info = json.loads(vpath.read_text(encoding="utf-8"))
+
     manifest = {
         "name": "ITV OS",
         "version": version,
@@ -164,8 +193,21 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
         "apks": [{"id": a["id"], "package": a["package"], "min_sdk": a["minSdk"], "sha256": a["sha256"],
                   "size": a["size"]} for a in index.values()],
         "gates": {k: v.get("ok") for k, v in gate_results.items()},
-        "aosp_image": {"built": False,
-                       "reason": "完整 AOSP+BSP 镜像构建需要厂商 BSP 源码树；本仓库 CI 只构建应用层套件与主机工具"},
+        "aosp_image": ({
+            "built": True,
+            "kind": "AOSP API 28 底座 + ITV 全套件的完整系统镜像（x86_64 参考镜像，raw GPT/ext4，可直接刷 system 或在模拟器启动）",
+            "image": image_info,
+            "boot_verified": bool(verify_info and verify_info.get("ok")),
+            "boot_verify": {
+                "checks": verify_info.get("checks"), "boot_seconds": verify_info.get("boot_seconds"),
+                "screenshots": verify_info.get("screenshots"), "device": verify_info.get("device"),
+            } if verify_info else None,
+            "per_soc": "21 个 SoC 的通道 D 构建 profile（属性/包/目录契约）见 itv-%s-image-manifest.json 与 android/device/itv" % version,
+            "not_built": "厂商 BSP 整机镜像（Amlogic/Rockchip/Allwinner/HiSilicon 的 bootloader/dtb/kernel）需厂商 BSP 源码树，公开 CI 无法构建",
+        } if image_info else {
+            "built": False,
+            "reason": "本机未执行 itv-image 构建（CI 会构建并在模拟器启动验证）",
+        }),
         "device_test": {"tested": False, "reason": "CI 无真机；刷机、断电、实机性能均未在本仓库验证"},
         "store": {"verified_apps": verified, "total_entries": len(catalog.get("apps", [])),
                   "note": "种子条目均为 pending verification，未校验不上架"},
@@ -181,11 +223,19 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
                 "- gates: " + ", ".join("%s=%s" % (k, "pass" if v.get("ok") else "FAIL") for k, v in gate_results.items()),
                 "- APK: %d 个（主套件 7 + Legacy Kit 4）" % len(apks),
                 "- 开机动画：%s" % ("bootanimation.zip（54 帧 @30fps = 1.80s，STORED）" if bootanim_info else "未生成"), ""]
+    if image_info:
+        notes_md += ["- 系统镜像：`%s`（%.1f MB，sha256 `%s`）— 模拟器启动验证 %s（%s）" % (
+            image_info["file"], image_info["size"] / (1 << 20), image_info["sha256"][:16],
+            "PASS" if (verify_info and verify_info.get("ok")) else "未验证/FAIL",
+            "真实截图 %d 张" % len(shots) if shots else "无截图"), ""]
     if notes:
         notes_md += [notes, ""]
     notes_md += ["## 验证边界（如实声明）", "",
                  "- 已完成：全部 APK 真实编译、签名、zipalign；catalog 签名；OTA 包签名并自校验；门禁与单测。",
-                 "- 未完成：AOSP+BSP 系统镜像构建、真机刷机/断电测试、商店应用真机安装（种子未校验）。", ""]
+                 "- 已完成（有镜像时）：完整系统镜像构建（AOSP API 28 x86_64 底座 + ITV 全套件 + 开机动画），"
+                 "在 Android 模拟器上真实启动并校验属性/包/单一 HOME/注入文件哈希，截图为启动后真机截图。",
+                 "- 未完成：厂商 BSP 整机镜像（Amlogic/RK/AW 的 bootloader/dtb/kernel，需 BSP 源码树）、"
+                 "真机刷机/断电测试、商店应用真机安装（种子未校验）。", ""]
     (rel_dir / "RELEASE_NOTES.md").write_text("\n".join(notes_md), encoding="utf-8")
 
     all_files = sorted(p for p in rel_dir.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
