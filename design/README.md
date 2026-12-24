@@ -53,9 +53,9 @@ design/icons/app/*.svg ─(gen_icons.py → SvgRaster.java / Java2D)─▶ 11 �
 ## 渲染预览（重要说明）
 
 `design/preview/` 是**源码 1:1 复刻的 HTML 渲染预览**，不是真机截图：开发云主机没有 `/dev/kvm`，
-Android 模拟器无法启动，所以用与 Java 代码相同的令牌、dp/sp 尺寸、圆角、文案、tile 配色
+Android 模拟器无法启动，所以用与 Java 代码相同的令牌、dp/sp 尺寸、圆角、文案、色板映射
 （含 Java `String.hashCode()` 复算）在 Chromium 无头模式下按 1920×1080、240dpi（1dp = 1.5px）、
-5% 过扫描截图。样例数据（时间、设备值、catalog 计数）为示意值，真机截图需在有 Android 设备时补拍。
+5% 过扫描截图。样例数据（时间、设备值、catalog 计数）为示意值，真机实跑结果见下方模拟器实拍。
 
 重新生成：
 
@@ -69,6 +69,9 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 **真实启动后**用 `screencap` 截的（不是 HTML 复刻）：桌面 / 桌面焦点下移 / 设置 / 商店 / 升级 / 诊断 / 维护 / 首启向导，
 同目录 `boot-verify.json` 是这一次启动的全部 19 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
 与 HTML 预览的示意值不同属正常。
+
+当前这批真机截图来自 GitHub Actions run **`51676026921`**（代码 commit `8503b67`，Apple tvOS 卡片与比例改造）：
+KVM 模拟器 **19/19 断言 PASS**、启动 32.9s、默认焦点 `FrameLayout:升级`（`home_default_focus` 通过）、`ITVLauncher` sha256 前缀 `63eed42543c9f299`、镜像 sha256 `1d706b3ff025a1cd736e24954ecd82b3581ef430d9a3e7cf5728ee697182c531`、SELinux 拒绝 0、ITV 崩溃 0。`real-01` 为推荐海报焦点，`real-02` 为按一次 DPAD_DOWN 后的 5:3 图标焦点与标签浮现。
 
 ## Apple tvOS 主题（本轮：仿苹果比例与色彩海报，替换旧液态玻璃三行桌面）
 
