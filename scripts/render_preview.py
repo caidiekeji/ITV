@@ -48,12 +48,13 @@ TILE_COLORS = [0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2
                0xFF3F4A22, 0xFF502D2D, 0xFF1D4652, 0xFF45355B, 0xFF2F4B3A, 0xFF55462A]
 
 # Labels from res/values/strings.xml; modules that appear in the Launcher (own package excluded)
+# Same order as AppRepository.CURATED (the order the launcher falls back to before any usage).
 APPS = [
     ("升级", "Ota", "org.itv.ota", "ota"),
     ("商店", "Store", "org.itv.store", "store"),
+    ("设置", "Settings", "org.itv.settings", "settings"),
     ("维护", "Maintainer", "org.itv.maintainer", "maintainer"),
     ("诊断", "Diag", "org.itv.diag", "diag"),
-    ("设置", "Settings", "org.itv.settings", "settings"),
     ("向导", "Setup", "org.itv.setup", "setup"),
 ]
 DESC = {
