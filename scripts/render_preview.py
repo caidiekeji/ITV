@@ -417,7 +417,6 @@ ota_rows = (setting_row(None, "当前版本", "", "ITV OS 5.0.0 (50000) · Andro
 add("ota", "系统升级 · 标题图标 + 行图标 + chevron", """
 <div class="safe"><div class="col scrollpad-settings">
   <div class="titlerow" style="margin-bottom:15px">%s<div class="t" style="margin-left:15px">系统升级</div></div>
-  <div class="body" style="color:#B6B6C4;margin-bottom:21px">校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。</div>
   %s
   <div style="height:18px"></div>
   %s
@@ -484,9 +483,7 @@ add("setup", "首启向导 · 步骤 1 / 5", """
   <div style="height:24px"></div>
   <div class="t" style="font-size:42px;font-weight:700">欢迎使用 ITV OS</div>
   <div style="height:27px"></div>
-  <div style="font-size:27px;color:@TEXT2@;line-height:1.35">一套代码 · 四家 SoC · 一 SoC 一镜像。首启向导只需 5 步，全部完成约 1 分钟。</div>
-  <div style="height:18px"></div>
-  <div class="body" style="color:#B6B6C4;line-height:1.35">硬件不支持的选项不会出现在系统中；受限能力会明确标注“需刷机解锁”。</div>
+  <div style="font-size:27px;color:#B6B6C4;line-height:1.35">5 步完成，约 1 分钟。</div>
   <div style="height:36px"></div>
   %s
 </div>
@@ -497,7 +494,7 @@ add("no-signal", "无信号页 · NoSignalView", """
 <div class="safe"><div class="statewrap" style="background:#000000;margin:-54px -96px;height:1080px">
   %s
   <div class="stitle" style="margin-top:27px">无信号</div>
-  <div style="font-size:27px;color:@TEXT2@;margin-top:18px">信号源：HDMI 1</div>
+  <div style="font-size:27px;color:#B6B6C4;margin-top:18px">信号源：HDMI 1</div>
   <div class="shint" style="margin-top:36px">请检查信号线，或按返回键切换信号源</div>
 </div></div>
 """ % icon("no-signal", 56, TEXT2), "禁止静默黑屏（PRD FR-03）")
@@ -506,7 +503,7 @@ add("no-signal", "无信号页 · NoSignalView", """
 add("states", "四态组件 · Loading / Empty / Error", """
 <div style="position:absolute;inset:0;display:flex">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
-    <div class="spin"></div><div style="font-size:27px;color:@TEXT2@">正在准备桌面</div>
+    <div class="spin"></div><div style="font-size:27px;color:#B6B6C4">正在准备桌面</div>
   </div>
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
     %s<div class="stitle" style="margin-top:21px">没有可显示的应用</div>

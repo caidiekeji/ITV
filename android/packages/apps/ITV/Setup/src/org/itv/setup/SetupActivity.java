@@ -92,12 +92,8 @@ public final class SetupActivity extends Activity {
 
     private View stepWelcome(LinearLayout col) {
         col.addView(Itv.text(this, "欢迎使用 ITV OS", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-        SettingRow.addSpaced(col, Itv.text(this,
-                "一套代码 · 四家 SoC · 一 SoC 一镜像。首启向导只需 5 步，全部完成约 1 分钟。",
+        SettingRow.addSpaced(col, Itv.text(this, "5 步完成，约 1 分钟。",
                 Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 18);
-        SettingRow.addSpaced(col, Itv.text(this,
-                "硬件不支持的选项不会出现在系统中；受限能力会明确标注“需刷机解锁”。",
-                Itv.SP_BODY, Itv.COLOR_TEXT2, false), 12);
         return actionRow(col, "开始设置", "下一步：网络", new View.OnClickListener() {
             @Override
             public void onClick(View v) {

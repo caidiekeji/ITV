@@ -120,6 +120,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 - `CardPoster`：删除 12sp 说明行与 `subtitle()` / `setSubtitle()`，只剩 图标 + 类别胶囊 + 标题（`AppRepository` 删掉 `DESCRIPTIONS` / `Entry.desc` / `description()`；商店海报用类别做胶囊）。
 - `SettingTile`：删除副标题（`SettingTile(c, icon, title)`），标题提到 20sp 粗体，圆角 20dp，图标井 + 强调色图标；`SettingsActivity.SECTIONS` 缩为 `{key, title, icon}`。
 - `SettingRow` / `OptionRow` / `AppIconView` / `StateView` / `Osd` / `HomeActivity` 信号源 chip / `SourceActivity` / `SetupActivity`：全部换成玻璃底，行/弹层/提示统一用 `Itv.glass`。
+- 首启向导第 1 步去掉两段长说明（"一套代码 · 四家 SoC…"标语与"硬件不支持…"免责句），只留标题 + 一句"5 步完成，约 1 分钟。"；系统升级页去掉"校验顺序：SHA-256 → 签名 →…"的开发者向说明行（校验仍照常执行，结果落在"最近结果"行）。
 - 焦点高光：API 26+ 系统会给聚焦视图叠一块**方形**默认焦点高亮（会把 16–20dp 圆角切成直角，上一版真机截图里焦点磁贴就是方形边），本轮用 `Itv.noFocusHighlight(view)`（`setDefaultFocusHighlightEnabled(false)`，`FocusFrame.bind` 与 `Itv.focusScale` 自动调用）关闭，焦点完全由圆角焦点玻璃承担。
 
 ## 上一轮 UI 修订（针对评审 5 条意见）

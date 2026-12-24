@@ -75,8 +75,6 @@ public final class OtaActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tlp.bottomMargin = Itv.dp(this, 10);
         col.addView(title, tlp);
-        SettingRow.addSpaced(col, Itv.text(this, "校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。",
-                Itv.SP_BODY, Itv.COLOR_TEXT2, false), 14);
 
         SettingRow.addSpaced(col, info("当前版本", versionLine()), 8);
         SettingRow.addSpaced(col, info("回滚索引", String.valueOf(currentRollback())), 8);
