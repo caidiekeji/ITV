@@ -14,20 +14,20 @@ import org.itv.ui.SettingTile;
 
 /**
  * Settings hub (FR-09): 网络 / 显示 / 声音 / 存储 / 应用 / 系统 / 遥控 / 开发者.
- * Presented as a 2-column icon tile grid (4 rows fit one TV screen, 5% overscan safe),
- * so each section is scannable by icon + title instead of eight equal-weight text rows.
+ * Presented as a glass 2-column icon tile grid (4 rows fit one TV screen, 5% overscan safe),
+ * each tile = icon + name only.
  */
 public final class SettingsActivity extends Activity {
-    /** key, title, subtitle, icon (design/icons/ui/*.svg) */
+    /** key, title, icon (design/icons/ui/*.svg) — icon + name only, no subtitle prose. */
     static final String[][] SECTIONS = {
-            {"network", "网络", "Wi-Fi / 以太网 / 蓝牙", "network"},
-            {"display", "显示", "模式 / HDR / 过扫描 / 屏保", "display"},
-            {"sound", "声音", "输出音量 / 直通 / 音画同步", "sound"},
-            {"storage", "存储", "内部存储空间", "storage"},
-            {"apps", "应用", "已安装应用与权限", "apps"},
-            {"system", "系统", "SoC / 内核 / 通道 / Tier", "system"},
-            {"remote", "遥控", "键位配置与重映射", "remote"},
-            {"developer", "开发者", "ADB / 构建类型 / 权限说明", "developer"}
+            {"network", "网络", "network"},
+            {"display", "显示", "display"},
+            {"sound", "声音", "sound"},
+            {"storage", "存储", "storage"},
+            {"apps", "应用", "apps"},
+            {"system", "系统", "system"},
+            {"remote", "遥控", "remote"},
+            {"developer", "开发者", "developer"}
     };
 
     @Override
@@ -38,7 +38,7 @@ public final class SettingsActivity extends Activity {
         ItvRuntime.get().attach(this);
 
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         sv.setVerticalScrollBarEnabled(false);
         sv.setClipChildren(false);
         sv.setClipToPadding(false);
@@ -65,7 +65,7 @@ public final class SettingsActivity extends Activity {
                 rlp.bottomMargin = Itv.dp(this, 16);
                 col.addView(row, rlp);
             }
-            SettingTile tile = new SettingTile(this, s[3], s[1], s[2]);
+            SettingTile tile = new SettingTile(this, s[2], s[1]);
             tile.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

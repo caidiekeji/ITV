@@ -22,11 +22,28 @@ public final class Itv {
     public static final int COLOR_CARD = 0xFF16161C;
     public static final int COLOR_OVERLAY = 0xFF1F1F27;
     public static final int COLOR_TEXT = 0xFFF5F5F7;
-    public static final int COLOR_TEXT2 = 0xFF9A9AA5;
+    /** Secondary text: lifted from #9A9AA5 so it still clears 4.5:1 on frosted glass (4.92:1 worst case). */
+    public static final int COLOR_TEXT2 = 0xFFB6B6C4;
     public static final int COLOR_ACCENT = 0xFF3D8BFF;
     public static final int COLOR_ERROR = 0xFFFF5A5A;
-    /** Secondary text on a focused surface (brightened from COLOR_TEXT2; contrast 6.9:1 on focus tonal). */
-    public static final int COLOR_TEXT_ON_FOCUS = 0xFFC9C9D2;
+    /** Secondary text on a focused glass surface (accent-tinted; 5.07:1 worst case). */
+    public static final int COLOR_TEXT_ON_FOCUS = 0xFFE6E6F0;
+
+    // ---- Liquid-glass theme (see design/README.md「液态玻璃主题」).
+    // Surfaces are translucent frosted glass over an ambient light backdrop (ink + 3 soft radial
+    // blobs); depth comes from a 1dp specular edge + a vertical white sheen, never a solid fill.
+    public static final int COLOR_BASE = 0xFF08080E;              // backdrop ink behind the glass
+    public static final int COLOR_GLASS_SOFT = 0x38000000;        // 22% ink well behind icon glyphs
+    public static final int COLOR_GLASS_EDGE = 0x29FFFFFF;        // 16% white hairline specular edge
+    public static final int COLOR_GLASS_EDGE_FOCUS = 0x8CFFFFFF;  // 55% white edge on focus
+    public static final int COLOR_GLASS_TOP = 0x24FFFFFF;         // 14% white sheen (top)
+    public static final int COLOR_GLASS_BOTTOM = 0x0AFFFFFF;      // 4% white (bottom)
+    public static final int COLOR_GLASS_FOCUS_TOP = 0x663D8BFF;   // 40% accent tint (top)
+    public static final int COLOR_GLASS_FOCUS_BOTTOM = 0x423D8BFF;// 26% accent tint (bottom)
+    public static final int AMBIENT_BLOB_INDIGO = 0x423D6FFF;     // 26% indigo, top-left
+    public static final int AMBIENT_BLOB_VIOLET = 0x337A3DFF;     // 20% violet, right
+    public static final int AMBIENT_BLOB_TEAL = 0x291FB6B0;       // 16% teal, bottom
+    public static final int SP_TILE_TITLE = 20;                   // settings hub tile title (no subtitle)
 
     public static final int SP_TITLE = 28;
     public static final int SP_SUBTITLE = 18;
@@ -79,6 +96,78 @@ public final class Itv {
         int g = (int) (Color.green(base) * (1 - ratio) + Color.green(over) * ratio);
         int b = (int) (Color.blue(base) * (1 - ratio) + Color.blue(over) * ratio);
         return Color.argb(255, r, g, b);
+    }
+
+    public static int withAlpha(int color, int alpha) {
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    /**
+     * Ambient liquid-light backdrop: ink base + three soft radial blobs (indigo top-left, violet
+     * right, teal bottom) so the frosted surfaces above have coloured light to let through.
+     * API 28 has no RenderEffect backdrop blur; the glass reads through low-alpha fills, the sheen
+     * and the specular edge instead (the HTML preview additionally uses backdrop-filter).
+     */
+    public static android.graphics.drawable.Drawable ambient(Context c) {
+        DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        float r = Math.max(dm.widthPixels, dm.heightPixels);
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(COLOR_BASE);
+        android.graphics.drawable.Drawable[] layers = {
+                base,
+                radialBlob(AMBIENT_BLOB_INDIGO, 0.14f, 0.02f, r * 0.62f),
+                radialBlob(AMBIENT_BLOB_VIOLET, 0.96f, 0.20f, r * 0.52f),
+                radialBlob(AMBIENT_BLOB_TEAL, 0.62f, 1.06f, r * 0.66f)
+        };
+        return new android.graphics.drawable.LayerDrawable(layers);
+    }
+
+    private static GradientDrawable radialBlob(int centerColor, float cx, float cy, float radiusPx) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{centerColor, centerColor & 0x00FFFFFF});
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(cx, cy);
+        g.setGradientRadius(radiusPx);
+        return g;
+    }
+
+    /** Paints a view with the ambient backdrop (replaces the old opaque COLOR_BG root fill). */
+    public static void ambient(View v) {
+        if (v != null) {
+            v.setBackground(ambient(v.getContext()));
+        }
+    }
+
+    /** Neutral frosted glass: white sheen (14% -> 4%) + 1dp specular edge; focus = accent-tinted glass. */
+    public static android.graphics.drawable.Drawable glass(Context c, float radiusDp, boolean focused) {
+        float r = dp(c, radiusDp);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, focused
+                ? new int[]{COLOR_GLASS_FOCUS_TOP, COLOR_GLASS_FOCUS_BOTTOM}
+                : new int[]{COLOR_GLASS_TOP, COLOR_GLASS_BOTTOM});
+        fill.setCornerRadius(r);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(Color.TRANSPARENT);
+        edge.setCornerRadius(r);
+        edge.setStroke(Math.max(2, dp(c, 1)), focused ? COLOR_GLASS_EDGE_FOCUS : COLOR_GLASS_EDGE);
+        return new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{fill, edge});
+    }
+
+    /** Tinted liquid glass for poster cards: the app's tint glows through the frosted surface. */
+    public static android.graphics.drawable.Drawable glassTinted(Context c, float radiusDp, int tint,
+                                                                 boolean focused) {
+        int top = blend(tint, Color.WHITE, focused ? 0.16f : 0.06f);
+        int bottom = blend(tint, Color.BLACK, 0.72f);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{withAlpha(top, focused ? 0xCC : 0xBD), withAlpha(bottom, 0xCC)});
+        float r = dp(c, radiusDp);
+        fill.setCornerRadius(r);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(Color.TRANSPARENT);
+        edge.setCornerRadius(r);
+        edge.setStroke(Math.max(2, dp(c, 1)), focused ? COLOR_GLASS_EDGE_FOCUS : COLOR_GLASS_EDGE);
+        return new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{fill, edge});
     }
 
     public static GradientDrawable roundRect(int color, float radiusDp, Context c) {
@@ -150,7 +239,7 @@ public final class Itv {
     /** Fullscreen dark window; status/navigation bars hidden on TV and phones alike. */
     public static void setupWindow(Activity a) {
         Window w = a.getWindow();
-        w.setBackgroundDrawableResource(android.R.color.black);
+        w.setBackgroundDrawable(ambient(a));
         w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         View decor = w.getDecorView();

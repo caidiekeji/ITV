@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * Installed launchable apps (classic + leanback categories), deduped and sorted by label.
  * Also owns the two home-screen shelves:
- *  - recommended(): curated ITV services first (one-line description + system badge), then the
+ *  - recommended(): curated ITV services first (system badge on the card), then the
  *    rest of the installed apps, so the row is never empty on a stock-AOSP-only device;
  *  - frequent(): "常用应用" ranking = launcher-observed launch counts (itv prefs, no permission)
  *    merged with system foreground usage (UsageStatsManager, PACKAGE_USAGE_STATS granted to the
@@ -35,7 +35,6 @@ final class AppRepository {
         final String pkg;
         final String activity;
         final Drawable icon;
-        final String desc;
         final boolean system;
 
         Entry(String label, String pkg, String activity, Drawable icon) {
@@ -43,7 +42,6 @@ final class AppRepository {
             this.pkg = pkg;
             this.activity = activity;
             this.icon = icon;
-            this.desc = DESCRIPTIONS.get(pkg);
             this.system = pkg != null && pkg.startsWith("org.itv.");
         }
     }
@@ -53,17 +51,6 @@ final class AppRepository {
             "org.itv.ota", "org.itv.store", "org.itv.settings",
             "org.itv.maintainer", "org.itv.diag", "org.itv.setup"
     };
-
-    private static final Map<String, String> DESCRIPTIONS = new HashMap<String, String>();
-
-    static {
-        DESCRIPTIONS.put("org.itv.ota", "校验签名后安装系统升级包");
-        DESCRIPTIONS.put("org.itv.store", "已签名应用目录 · 无账号无广告");
-        DESCRIPTIONS.put("org.itv.settings", "网络 · 显示 · 声音 · 系统");
-        DESCRIPTIONS.put("org.itv.maintainer", "守护服务与一键自愈");
-        DESCRIPTIONS.put("org.itv.diag", "设备信息与诊断包导出");
-        DESCRIPTIONS.put("org.itv.setup", "5 步完成首启配置");
-    }
 
     /** Foreground time below this per bucket is treated as boot noise, not usage. */
     private static final long USAGE_NOISE_MS = 60L * 1000L;
@@ -118,10 +105,6 @@ final class AppRepository {
         i.setClassName(e.pkg, e.activity);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         return i;
-    }
-
-    static String description(Entry e) {
-        return e.desc != null ? e.desc : (e.system ? "系统应用" : "已安装应用");
     }
 
     /** Recommended shelf: curated ITV services in order, then the other apps; at most limit. */

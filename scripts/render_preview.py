@@ -35,15 +35,17 @@ SCALE = 1.5  # 240dpi TV => 1dp = 1.5px
 OVERSCAN_X = int(W * 0.05)  # 96px, matches Itv.applyOverscan(percent=5)
 OVERSCAN_Y = int(H * 0.05)  # 54px
 
-# PRD §9 tokens == Itv.java constants
-BG = "#0B0B0F"
-CARD = "#16161C"
-OVERLAY = "#1F1F27"
+# Tokens == Itv.java constants (liquid-glass theme)
+BG = "#08080E"            # COLOR_BASE backdrop ink
+GLASS_SOFT = "rgba(0,0,0,0.22)"
 TEXT = "#F5F5F7"
-TEXT2 = "#9A9AA5"
+TEXT2 = "#B6B6C4"         # lifted so secondary text stays >= 4.5:1 on frosted glass
 ACCENT = "#3D8BFF"
 FOCUS = "#FFFFFF"
 ERROR = "#FF5A5A"
+BLOBS = [((61, 111, 255), 0.26, "14% 2%", "1200px 1100px"),
+         ((122, 61, 255), 0.20, "96% 20%", "1000px 950px"),
+         ((31, 182, 176), 0.16, "62% 106%", "1300px 1200px")]
 TILE_COLORS = [0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2A3F5A,
                0xFF3F4A22, 0xFF502D2D, 0xFF1D4652, 0xFF45355B, 0xFF2F4B3A, 0xFF55462A]
 
@@ -57,15 +59,7 @@ APPS = [
     ("诊断", "Diag", "org.itv.diag", "diag"),
     ("向导", "Setup", "org.itv.setup", "setup"),
 ]
-DESC = {
-    "org.itv.ota": "校验签名后安装系统升级包",
-    "org.itv.store": "已签名应用目录 · 无账号无广告",
-    "org.itv.settings": "网络 · 显示 · 声音 · 系统",
-    "org.itv.maintainer": "守护服务与一键自愈",
-    "org.itv.diag": "设备信息与诊断包导出",
-    "org.itv.setup": "5 步完成首启配置",
-}
-FOCUS_TEXT = "#C9C9D2"
+FOCUS_TEXT = "#E6E6F0"
 APP_ICON = {a[2]: APPS_ROOT / a[1] / "res" / "mipmap-xxxhdpi" / "ic_launcher.png" for a in APPS}
 
 
@@ -121,97 +115,123 @@ def icon_px(name, px, color):
     return svg.strip()
 
 
+AMBIENT = ("radial-gradient(%(s1)s at %(p1)s, rgba(%(r1)d,%(g1)d,%(b1)d,%(a1)s), rgba(%(r1)d,%(g1)d,%(b1)d,0) 68%%)" % {
+    "s1": BLOBS[0][3], "p1": BLOBS[0][2], "r1": BLOBS[0][0][0], "g1": BLOBS[0][0][1], "b1": BLOBS[0][0][2], "a1": BLOBS[0][1]}
+    + "," + ("radial-gradient(%(s2)s at %(p2)s, rgba(%(r2)d,%(g2)d,%(b2)d,%(a2)s), rgba(%(r2)d,%(g2)d,%(b2)d,0) 68%%)" % {
+    "s2": BLOBS[1][3], "p2": BLOBS[1][2], "r2": BLOBS[1][0][0], "g2": BLOBS[1][0][1], "b2": BLOBS[1][0][2], "a2": BLOBS[1][1]})
+    + "," + ("radial-gradient(%(s3)s at %(p3)s, rgba(%(r3)d,%(g3)d,%(b3)d,%(a3)s), rgba(%(r3)d,%(g3)d,%(b3)d,0) 66%%)" % {
+    "s3": BLOBS[2][3], "p3": BLOBS[2][2], "r3": BLOBS[2][0][0], "g3": BLOBS[2][0][1], "b3": BLOBS[2][0][2], "a3": BLOBS[2][1]}))
+
+# Liquid-glass surface: frosted translucent fill + 1dp specular edge + top inner highlight.
+# (Android API 28 has no RenderEffect backdrop blur: the device build uses the same fill/edge/
+#  sheen but relies on the ambient blobs showing through; the preview adds backdrop-filter.)
+GLASS = ("background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));"
+         "border:1.5px solid rgba(255,255,255,0.16);"
+         "backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);"
+         "box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);")
+GLASS_FOCUS = ("background:linear-gradient(180deg,rgba(61,139,255,0.40),rgba(61,139,255,0.26));"
+               "border-color:rgba(255,255,255,0.55);"
+               "box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45);")
+
+# CSS templates: @GLASS@ / @GLASS_FOCUS@ / @AMBIENT@ / @FOCUS_TEXT@ / @TEXT@ / @TEXT2@ / @ACCENT@ / @BG@ / @SOFT@
 CSS = """
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Noto Sans",sans-serif;
-  color:#F5F5F7;-webkit-font-smoothing:antialiased}
-.screen{position:relative;width:1920px;height:1080px;background:#0B0B0F;overflow:hidden;display:none}
+  color:@TEXT@;-webkit-font-smoothing:antialiased}
+.screen{position:relative;width:1920px;height:1080px;background:@BG@;overflow:hidden;display:none}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:@AMBIENT@}
 .screen.on{display:block}
 .safe{position:absolute;left:96px;right:96px;top:54px;bottom:54px;display:flex;flex-direction:column}
 .scrollpad-settings{padding:42px 72px 42px 72px}
 .titlerow{display:flex;align-items:center}
 .titlerow .t{font-size:42px;font-weight:700;line-height:1.1}
-.sub{font-size:21px;color:#9A9AA5;line-height:1.1}
+.sub{font-size:21px;color:@TEXT2@;line-height:1.1}
 .body{font-size:21px;line-height:1.1}
 .caption{font-size:18px;line-height:1.1}
 .spacer{flex:1}
 /* Focus frame: scale + 8dp lift glow, NO outline (Android TV scale/glow indication).
    --fs: 1.10 cards & app tiles, 1.06 chips/tiles, 1.02 full-width rows; 180ms standard easing. */
 .ff{position:relative;display:flex;transform-origin:50% 50%;transition:transform 180ms cubic-bezier(.4,0,.2,1),box-shadow 180ms cubic-bezier(.4,0,.2,1)}
-.ff.focused{transform:scale(var(--fs,1.10));z-index:5;box-shadow:0 12px 30px rgba(0,0,0,0.55)}
+.ff.focused{transform:scale(var(--fs,1.10));z-index:5;box-shadow:0 18px 44px rgba(0,0,0,0.55)}
 .ff.srow-wrap{width:100%}.ff.srow-wrap.focused{--fs:1.02}
 /* Home */
 .home{padding:12px 36px 12px 36px;display:flex;flex-direction:column}
 .clockbar{display:flex;align-items:center;height:54px;flex:none;padding:0 15px}
 .clock{font-size:42px;font-weight:700;line-height:1.1;letter-spacing:0.5px}
-.date{font-size:21px;color:#9A9AA5;margin-left:21px;line-height:1.1}
+.date{font-size:21px;color:@TEXT2@;margin-left:21px;line-height:1.1}
 .netbox{display:flex;align-items:center;margin-right:24px}
-.nettext{font-size:21px;color:#9A9AA5;margin-left:9px;line-height:1.1}
-.chip{display:flex;align-items:center;background:#16161C;border-radius:12px;padding:12px 21px 12px 24px}
+.nettext{font-size:21px;color:@TEXT2@;margin-left:9px;line-height:1.1}
+.chip{display:flex;align-items:center;border-radius:18px;padding:12px 21px 12px 24px;@GLASS@}
+.chip.focused-raw{@GLASS_FOCUS@}
 .chip .lbl{font-size:21px;font-weight:700;margin-left:12px;line-height:1.1}
-.chip.focused-raw{background:#1F1F27}
 /* Shelves: title 18sp bold (left inset 12dp) + 10dp pad row; card gaps 20dp, tile gaps 16dp */
 .rowhead{font-size:27px;font-weight:700;line-height:1.1;margin:0 0 6px 18px}
 .row{display:flex;padding:15px;flex:none}
-.poster{flex:none;width:360px;height:210px;border-radius:24px;padding:18px 21px 18px 21px;display:flex;flex-direction:column;
-  box-sizing:border-box}
+.poster{flex:none;width:360px;height:210px;border-radius:30px;padding:18px 21px 21px 21px;display:flex;flex-direction:column;
+  box-sizing:border-box;border:1.5px solid rgba(255,255,255,0.16);
+  backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22)}
 .poster .ptop{display:flex;align-items:flex-start}
 .poster .pico{width:78px;height:78px;display:block;flex:none}
-.poster .pico-blank{width:78px;height:78px;border-radius:21px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center}
-.poster .badge{margin-left:auto;font-size:18px;font-weight:700;background:rgba(0,0,0,0.4);border-radius:9px;padding:5px 12px;line-height:1.1}
-.poster .pt{font-size:27px;font-weight:700;line-height:1.1;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.poster .ps{font-size:18px;line-height:1.1;margin-top:5px;color:#9A9AA5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ff.focused .poster{filter:brightness(1.12)}.ff.focused .poster .ps{color:FOCUS_TEXT}
+.poster .pico-blank{width:78px;height:78px;border-radius:21px;background:@SOFT@;border:1.5px solid rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center}
+.poster .badge{margin-left:auto;font-size:18px;font-weight:700;background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.18);
+  border-radius:15px;padding:6px 13px 5px 13px;line-height:1.1}
+.poster .pt{font-size:27px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ff.focused .poster{border-color:rgba(255,255,255,0.55);filter:brightness(1.12) saturate(1.12);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45)}
 .approw{display:flex;padding:15px}
 .appitem{display:flex;flex-direction:column;align-items:center;padding:9px;width:168px}
 .appitem img,.appitem .glyph{width:120px;height:120px;border-radius:30px;display:block}
-.appitem .glyph{background:#1F1F27;display:flex;align-items:center;justify-content:center}
+.appitem .glyph{background:@SOFT@;border:1.5px solid rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center}
 .appitem .al{font-size:18px;line-height:1.1;margin-top:9px;max-width:150px;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;text-align:center;color:#9A9AA5}
-.appitem.on .al{color:#F5F5F7}
-.appitem.on{background:#1F1F27;border-radius:24px}
-/* Settings tiles */
+  text-overflow:ellipsis;text-align:center;color:@TEXT2@}
+.appitem.on .al{color:@TEXT@}
+.appitem.on{@GLASS@border-radius:27px}
+/* Settings tiles (icon + name only) */
 .grid2{display:flex;flex-wrap:wrap;gap:21px}
-.tile{flex:1 1 calc(50% - 11px);min-height:144px;border-radius:24px;background:#16161C;
-  display:flex;align-items:center;padding:27px 30px}
-.tile.focused{background:BLEND_FOCUS;transform:scale(1.06);box-shadow:0 12px 26px rgba(0,0,0,0.55);z-index:2}
-.tile.focused .ts{color:FOCUS_TEXT}
-.tile .ibox{width:66px;height:66px;border-radius:18px;background:#1F1F27;display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
-.tile.focused .ibox{background:#3D8BFF}
-.tile .tt{font-size:27px;font-weight:700;line-height:1.1}
-.tile .ts{font-size:18px;color:#9A9AA5;line-height:1.1;margin-top:6px}
+.tile{flex:1 1 calc(50% - 11px);min-height:138px;border-radius:30px;@GLASS@
+  display:flex;align-items:center;padding:27px 33px}
+.tile.focused{@GLASS_FOCUS@transform:scale(1.06);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45),0 18px 40px rgba(0,0,0,0.55);z-index:2}
+.tile .ibox{width:66px;height:66px;border-radius:18px;background:@SOFT@;border:1.5px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;margin-right:27px;flex:none}
+.tile.focused .ibox{background:#3D8BFF;border-color:rgba(255,255,255,0.4)}
+.tile .tt{font-size:30px;font-weight:700;line-height:1.1}
 /* Setting rows */
-.srow{display:flex;align-items:center;background:#16161C;border-radius:18px;padding:18px 24px 18px 30px}
-.srow.focused{background:BLEND_FOCUS;transform:scale(1.02);box-shadow:0 10px 22px rgba(0,0,0,0.5);z-index:2}
-.srow.focused .ss,.srow.focused .sv{color:FOCUS_TEXT}
+.srow{display:flex;align-items:center;border-radius:24px;padding:18px 24px 18px 30px;@GLASS@}
+.srow.focused{@GLASS_FOCUS@transform:scale(1.02);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45),0 14px 34px rgba(0,0,0,0.5);z-index:2}
+.srow.focused .ss,.srow.focused .sv{color:@FOCUS_TEXT@}
+.srow.static{transform:none}
 .srow .itext{flex:1;min-width:0}
 .srow .top{display:flex;align-items:center}
 .srow .st{flex:1;font-size:27px;line-height:1.1}
-.srow .sv{font-size:21px;color:#9A9AA5;line-height:1.1;margin-left:12px;white-space:nowrap}
-.srow .ss{font-size:18px;color:#9A9AA5;line-height:1.1;margin-top:6px}
+.srow .sv{font-size:21px;color:@TEXT2@;line-height:1.1;margin-left:12px;white-space:nowrap}
+.srow .ss{font-size:18px;color:@TEXT2@;line-height:1.1;margin-top:6px}
 .srow .chev{margin-left:12px;display:flex}
-.srow .ifocus{width:57px;height:57px;border-radius:15px;background:#1F1F27;display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
+.srow .ifocus{width:57px;height:57px;border-radius:15px;background:@SOFT@;border:1.5px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
 /* Empty / states */
 .statewrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .stitle{font-size:42px;font-weight:700;line-height:1.1}
-.shint{font-size:21px;color:#9A9AA5;line-height:1.1;margin-top:15px}
-.retry{margin-top:30px;background:#3D8BFF;color:#0B0B0F;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
-.retry.focused{background:#FFFFFF;color:#0B0B0F;transform:scale(1.06);box-shadow:0 12px 26px rgba(0,0,0,0.55)}
+.shint{font-size:21px;color:@TEXT2@;line-height:1.1;margin-top:15px}
+.retry{margin-top:30px;background:#3D8BFF;color:@BG@;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
+.retry.focused{background:#FFFFFF;color:@BG@;transform:scale(1.06);box-shadow:0 18px 40px rgba(0,0,0,0.55)}
 .grid2g{display:flex;flex-wrap:wrap;margin:0 -15px}
 .grid2g > div{width:50%;padding:0 15px 24px 15px}
 /* OSD */
-.dim{position:absolute;inset:0;background:rgba(0,0,0,0.55)}
-.volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;background:#1F1F27;border-radius:24px;padding:27px 36px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(3px)}
+.volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;border-radius:28px;padding:27px 36px;@GLASS@}
 .volpanel .vl{font-size:27px;font-weight:700;line-height:1.1}
 .segs{display:flex;gap:9px;margin-top:18px}
 .segs div{flex:1;height:15px;border-radius:4.5px}
 .toasts{position:absolute;top:132px;right:48px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.toast{background:#1F1F27;border-radius:18px;padding:18px 27px;font-size:21px;max-width:540px;line-height:1.1}
+.toast{border-radius:20px;padding:18px 27px;font-size:21px;max-width:540px;line-height:1.1;@GLASS@}
 /* Steps */
-.stephead{font-size:21px;color:#3D8BFF;font-weight:700;line-height:1.1}
+.stephead{font-size:21px;color:@ACCENT@;font-weight:700;line-height:1.1}
 /* Spin */
-.spin{width:60px;height:60px;border-radius:50%;border:6px solid #2A2A35;border-top-color:#3D8BFF;margin-bottom:24px}
-""".replace("BLEND_FOCUS", blend(CARD, ACCENT, 0.30)).replace("FOCUS_TEXT", FOCUS_TEXT)
+.spin{width:60px;height:60px;border-radius:50%;border:6px solid rgba(255,255,255,0.16);border-top-color:@ACCENT@;margin-bottom:24px}
+"""
+for _k, _v in (("@BG@", BG), ("@GLASS_FOCUS@", GLASS_FOCUS), ("@GLASS@", GLASS), ("@AMBIENT@", AMBIENT),
+               ("@FOCUS_TEXT@", FOCUS_TEXT), ("@TEXT2@", TEXT2), ("@TEXT@", TEXT), ("@ACCENT@", ACCENT),
+               ("@SOFT@", GLASS_SOFT)):
+    CSS = CSS.replace(_k, _v)
 
 
 # ---------------------------------------------------------------- helpers
@@ -235,25 +255,29 @@ def setting_row(icon_name, title, subtitle, value, focused=False):
         icon_px("chevron-right", dp(18), chev_color))
 
 
-def tile(icon_name, title, subtitle, focused=False):
-    return ('<div class="tile%s"><div class="ibox">%s</div><div><div class="tt">%s</div>'
-            '<div class="ts">%s</div></div></div>') % (
+def rgba(hex_color, alpha):
+    r, g, b = hex_rgb(hex_color)
+    return "rgba(%d,%d,%d,%.2f)" % (r, g, b, alpha)
+
+
+def tile(icon_name, title, focused=False):
+    return ('<div class="tile%s"><div class="ibox">%s</div><div class="tt">%s</div></div>') % (
         " focused" if focused else "", icon(icon_name, 24, TEXT if focused else ACCENT),
-        html.escape(title), html.escape(subtitle))
+        html.escape(title))
 
 
-def poster(label, subtitle, badge, color, pkg=None, w_dp=240, h_dp=140, focused=False):
-    """Wide 240x140dp card: app icon tile top-left, badge top-right, title + one-line description."""
-    top = color
-    bottom = blend(color, "#000000", 0.82)
+def poster(label, badge, color, pkg=None, focused=False):
+    """Wide 240x140dp tinted liquid-glass card: icon top-left, glass badge top-right, title bottom."""
+    top = blend(color, "#FFFFFF", 0.06)
+    bottom = blend(color, "#000000", 0.72)
     if pkg:
         ic = '<img class="pico" src="%s" alt="">' % app_icon_url(pkg)
     else:
         ic = '<div class="pico-blank">%s</div>' % icon_px("apps", dp(26), TEXT)
     inner = ('<div class="poster" style="background:linear-gradient(180deg,%s 0%%,%s 100%%)">'
              '<div class="ptop">%s<div class="badge">%s</div></div><div class="spacer"></div>'
-             '<div class="pt">%s</div><div class="ps">%s</div></div>') % (
-        top, bottom, ic, html.escape(badge), html.escape(label), html.escape(subtitle))
+             '<div class="pt">%s</div></div>') % (
+        rgba(top, 0.74), rgba(bottom, 0.80), ic, html.escape(badge), html.escape(label))
     return ff(inner, focused) + '<div style="width:30px;flex:none"></div>'
 
 
@@ -296,7 +320,7 @@ def add(sid, label, body, note=""):
 def home_body(focus_freq_idx=None, focus_poster_idx=None, focus_app_idx=None, focus_chip=False):
     freq = "".join(tile_html(a[0], a[2], focused=(i == focus_freq_idx)) for i, a in enumerate(APPS))
     freq += tile_html("全部应用", None, focused=False)
-    posters_html = "".join(poster(a[0], DESC[a[2]], "系统", tile_color(a[2]), a[2], focused=(i == focus_poster_idx))
+    posters_html = "".join(poster(a[0], "系统", tile_color(a[2]), a[2], focused=(i == focus_poster_idx))
                            for i, a in enumerate(APPS[:5]))
     apps_html = "".join(app_item(a[0], a[2], focused=(i == focus_app_idx)) for i, a in enumerate(APPS))
     return """
@@ -314,7 +338,7 @@ def home_body(focus_freq_idx=None, focus_poster_idx=None, focus_app_idx=None, fo
 
 
 add("home", "桌面（T1/T2）· 初始焦点在常用应用第 1 项（1.10 放大 + 抬升，无描边）", home_body(focus_freq_idx=0), "默认焦点：常用应用第一个")
-add("home-apps", "桌面（T1/T2）· 推荐卡片焦点（图标 + 标题 + 说明）", home_body(focus_poster_idx=1), "推荐卡 240x140dp，间距 20dp，末位露边")
+add("home-apps", "桌面（T1/T2）· 推荐卡片焦点（液态玻璃 + 图标 + 标题）", home_body(focus_poster_idx=1), "推荐卡 240x140dp 染色玻璃，间距 20dp，末位露边")
 add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无货架", """
 <div class="safe"><div class="home">
   %s
@@ -327,16 +351,13 @@ add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无货架", 
     for i, a in enumerate(APPS))), "T3/T4 降级：仅应用网格 + 时钟条")
 
 # 4. Settings hub — 2x4 icon tile grid
-SECTIONS = [("network", "网络", "Wi-Fi / 以太网 / 蓝牙"), ("display", "显示", "模式 / HDR / 过扫描 / 屏保"),
-            ("sound", "声音", "输出音量 / 直通 / 音画同步"), ("storage", "存储", "内部存储空间"),
-            ("apps", "应用", "已安装应用与权限"), ("system", "系统", "SoC / 内核 / 通道 / Tier"),
-            ("remote", "遥控", "键位配置与重映射"), ("developer", "开发者", "ADB / 构建类型 / 权限说明")]
-tiles_html = "".join("<div>%s</div>" % tile(s[3] if len(s) > 3 else {"network": "network", "display": "display", "sound": "sound", "storage": "storage", "apps": "apps", "system": "system", "remote": "remote", "developer": "developer"}[s[0]], s[1], s[2], focused=(i == 0))
-                   for i, s in enumerate(SECTIONS))
-add("settings", "设置中心 · 2 列图标磁贴（新）", """
+SECTIONS = [("network", "网络"), ("display", "显示"), ("sound", "声音"), ("storage", "存储"),
+            ("apps", "应用"), ("system", "系统"), ("remote", "遥控"), ("developer", "开发者")]
+tiles_html = "".join(tile(s[0], s[1], focused=(i == 0)) for i, s in enumerate(SECTIONS))
+add("settings", "设置中心 · 2 列液态玻璃磁贴（图标 + 名称）", """
 <div class="safe"><div class="col scrollpad-settings">
   <div class="titlerow" style="margin-bottom:30px">%s<div class="t" style="margin-left:15px">设置</div></div>
-  <div class="grid2g">%s</div>
+  <div class="grid2">%s</div>
 </div></div>
 """ % (icon("gear", 28, ACCENT), tiles_html), "8 个分区一屏可扫读，图标用 Path 自绘")
 
@@ -360,7 +381,7 @@ add("store", "商店 · 当前真实状态（0 款已校验）", """
   <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 0 款 · 目录时间 2026-12-24T17:12:57Z</div>
   <div style="margin-top:54px">%s</div>
   <div class="t" style="font-size:42px;font-weight:700;margin-top:21px">商店暂无可用应用</div>
-  <div class="body" style="color:#9A9AA5;margin-top:15px;line-height:1.35">目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。</div>
+  <div class="body" style="color:#B6B6C4;margin-top:15px;line-height:1.35">目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。</div>
   <div style="height:36px"></div>
   %s
 </div></div>
@@ -372,7 +393,7 @@ CAT_LABEL = {"media": "影视媒体", "tools": "工具", "game": "游戏", "musi
 
 
 def store_row(title, apps):
-    ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]), "已校验",
+    ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]),
                         tile_color(a["package"])) for a in apps)
     return '<div style="height:12px"></div><div class="rowhead">%s</div><div class="row">%s</div>' % (html.escape(title), ps)
 
@@ -396,7 +417,7 @@ ota_rows = (setting_row(None, "当前版本", "", "ITV OS 5.0.0 (50000) · Andro
 add("ota", "系统升级 · 标题图标 + 行图标 + chevron", """
 <div class="safe"><div class="col scrollpad-settings">
   <div class="titlerow" style="margin-bottom:15px">%s<div class="t" style="margin-left:15px">系统升级</div></div>
-  <div class="body" style="color:#9A9AA5;margin-bottom:21px">校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。</div>
+  <div class="body" style="color:#B6B6C4;margin-bottom:21px">校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。</div>
   %s
   <div style="height:18px"></div>
   %s
@@ -463,9 +484,9 @@ add("setup", "首启向导 · 步骤 1 / 5", """
   <div style="height:24px"></div>
   <div class="t" style="font-size:42px;font-weight:700">欢迎使用 ITV OS</div>
   <div style="height:27px"></div>
-  <div style="font-size:27px;color:#9A9AA5;line-height:1.35">一套代码 · 四家 SoC · 一 SoC 一镜像。首启向导只需 5 步，全部完成约 1 分钟。</div>
+  <div style="font-size:27px;color:@TEXT2@;line-height:1.35">一套代码 · 四家 SoC · 一 SoC 一镜像。首启向导只需 5 步，全部完成约 1 分钟。</div>
   <div style="height:18px"></div>
-  <div class="body" style="color:#9A9AA5;line-height:1.35">硬件不支持的选项不会出现在系统中；受限能力会明确标注“需刷机解锁”。</div>
+  <div class="body" style="color:#B6B6C4;line-height:1.35">硬件不支持的选项不会出现在系统中；受限能力会明确标注“需刷机解锁”。</div>
   <div style="height:36px"></div>
   %s
 </div>
@@ -476,7 +497,7 @@ add("no-signal", "无信号页 · NoSignalView", """
 <div class="safe"><div class="statewrap" style="background:#000000;margin:-54px -96px;height:1080px">
   %s
   <div class="stitle" style="margin-top:27px">无信号</div>
-  <div style="font-size:27px;color:#9A9AA5;margin-top:18px">信号源：HDMI 1</div>
+  <div style="font-size:27px;color:@TEXT2@;margin-top:18px">信号源：HDMI 1</div>
   <div class="shint" style="margin-top:36px">请检查信号线，或按返回键切换信号源</div>
 </div></div>
 """ % icon("no-signal", 56, TEXT2), "禁止静默黑屏（PRD FR-03）")
@@ -485,7 +506,7 @@ add("no-signal", "无信号页 · NoSignalView", """
 add("states", "四态组件 · Loading / Empty / Error", """
 <div style="position:absolute;inset:0;display:flex">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
-    <div class="spin"></div><div style="font-size:27px;color:#9A9AA5">正在准备桌面</div>
+    <div class="spin"></div><div style="font-size:27px;color:@TEXT2@">正在准备桌面</div>
   </div>
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
     %s<div class="stitle" style="margin-top:21px">没有可显示的应用</div>
@@ -526,8 +547,9 @@ add("apps", "全部应用 · 4 列图标网格（AppsActivity）", """
 # 16. Source list
 src_rows = ["HDMI 1", "HDMI 2", "AV", "有线电视"]
 src_html = "".join(
-    '<div style="display:flex;align-items:center;background:%s;border-radius:18px;padding:24px 36px;margin-bottom:12px">%s<div style="font-size:27px;margin-left:18px">%s</div></div>' % (
-        blend(CARD, ACCENT, 0.4) if i == 0 else CARD, icon("source", 24, TEXT if i == 0 else TEXT2), html.escape(s))
+    ff('<div class="srow%s static" style="flex:1;margin-bottom:12px;padding:24px 36px">%s<div style="font-size:27px;margin-left:18px">%s</div></div>' % (
+        " focused" if i == 0 else "", icon("source", 24, TEXT if i == 0 else TEXT2), html.escape(s)),
+       focused=(i == 0), scale="1.02")
     for i, s in enumerate(src_rows))
 add("source", "选择信号源 · SourceActivity 列表", """
 <div class="safe"><div class="col scrollpad-settings" style="padding:54px 72px 54px 72px">

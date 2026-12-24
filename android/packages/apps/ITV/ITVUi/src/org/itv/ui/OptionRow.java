@@ -17,7 +17,7 @@ public final class OptionRow extends LinearLayout {
         setFocusable(true);
         setFocusableInTouchMode(true);
         setPadding(Itv.dp(c, 20), Itv.dp(c, 14), Itv.dp(c, 20), Itv.dp(c, 14));
-        setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, c));
+        setBackground(Itv.glass(c, 16, false));
 
         TextView title = Itv.text(c, titleText, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, false);
         addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -35,8 +35,7 @@ public final class OptionRow extends LinearLayout {
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
             public void onFocusChange(android.view.View v, boolean hasFocus) {
-                v.setBackground(Itv.roundRect(hasFocus ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.35f)
-                        : Itv.COLOR_CARD, 12, v.getContext()));
+                v.setBackground(Itv.glass(v.getContext(), 16, hasFocus));
                 Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_ROW);
             }
         });

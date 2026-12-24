@@ -51,7 +51,7 @@ public final class SectionActivity extends Activity {
         section = getIntent().getStringExtra("section");
 
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         col = SettingRow.container(this);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(

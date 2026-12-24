@@ -97,12 +97,11 @@ public final class SourceActivity extends Activity {
             row.setFocusable(true);
             row.setFocusableInTouchMode(true);
             row.setPadding(Itv.dp(this, 24), Itv.dp(this, 16), Itv.dp(this, 24), Itv.dp(this, 16));
-            row.setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, this));
+            row.setBackground(Itv.glass(this, 16, false));
             row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View v, boolean hasFocus) {
-                    v.setBackground(Itv.roundRect(hasFocus ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.4f)
-                            : Itv.COLOR_CARD, 12, v.getContext()));
+                    v.setBackground(Itv.glass(v.getContext(), 16, hasFocus));
                     Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_ROW);
                 }
             });

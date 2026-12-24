@@ -136,7 +136,7 @@ public final class StoreActivity extends Activity {
     private void showHome() {
         Context0 c = new Context0(this);
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
         col.setClipChildren(false);
         sv.setClipChildren(false);
@@ -253,7 +253,7 @@ public final class StoreActivity extends Activity {
     private RowList featuredRow(String title, List<StoreCatalog.App> apps) {
         RowList row = new RowList(this, title);
         for (final StoreCatalog.App a : apps) {
-            CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), Itv.tileColor(a.pkg));
+            CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), Itv.tileColor(a.pkg), null);
             p.setClickable(true);
             p.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -282,7 +282,7 @@ public final class StoreActivity extends Activity {
 
     private void showDetail(final StoreCatalog.App a) {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
         col.setClipChildren(false);
         sv.setClipChildren(false);

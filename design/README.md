@@ -7,10 +7,10 @@
 | 项 | 规格 |
 |----|------|
 | 原则 | 焦点即秩序 / 一屏一事 / 减法优先 / 克制动效 / 深色为默认 |
-| 色彩 | `#0B0B0F` 底 / `#16161C` 卡 / `#1F1F27` 浮层 / `#F5F5F7` 主文 / `#9A9AA5` 次文（焦点态提亮为 `#C9C9D2`，混合后对比度 7.0:1）/ `#3D8BFF` 强调（≤5%）/ `#FF5A5A` 错误；**不再使用白色描边做焦点** |
+| 色彩 | **液态玻璃主题**：`#08080E` 墨底 + 三枚环境光斑（靛/紫/青径向渐变）/ 玻璃面 `#24FFFFFF→#0AFFFFFF` 白纱 + 16% 白 1dp 高光边 / 焦点玻璃 40%→26% 强调色 / `#F5F5F7` 主文 / `#B6B6C4` 次文（焦点提亮 `#E6E6F0`）/ `#3D8BFF` 强调 / `#FF5A5A` 错误；**仍不使用白色描边做焦点**（焦点=`放大+强调色染色玻璃+白色高光边`，详见「液态玻璃主题」） |
 | 字号 | 28 / 18 / 14 / 12 sp（系统内置字体，应用禁自带字体） |
-| 栅格 | 4dp 栅格；圆角 8 / 12 / 16 dp；边距 24 / 32 / 48 dp + 5% 过扫描；**卡片间距 20dp（推荐卡）/ 16dp（应用图标）**，货架标题 18sp 粗体、标题与内容 4dp、行内上下留白 10dp |
-| 焦点 | **放大 + 抬升，无描边**（Android TV 的 scale + glow）：卡片/应用图标 1.10x、设置磁贴与 chip 1.06x、整行 1.02x，`translationZ` 抬升 8dp 阴影，底色提亮（卡片色与强调色 30% 混合），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
+| 栅格 | 4dp 栅格；圆角 8 / 12 / 16 / 20 dp（推荐卡与设置磁贴 20dp、列表行 16dp、chip 12dp）；边距 24 / 32 / 48 dp + 5% 过扫描；**卡片间距 20dp（推荐卡）/ 16dp（应用图标）**，货架标题 18sp 粗体、标题与内容 4dp、行内上下留白 10dp |
+| 焦点 | **放大 + 抬升，无描边**（Android TV 的 scale + glow）：卡片/应用图标 1.10x、设置磁贴与 chip 1.06x、整行 1.02x，`translationZ` 抬升 8dp 阴影，玻璃面切到**焦点玻璃**（强调色 40%→26% 染色 + 55% 白高光边），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
 | 动效 | 焦点 180ms `cubic-bezier(.4,0,.2,1)`（Material standard）；按下 90ms；行进场 220ms 淡入 + 上移 12dp、逐行错峰 40ms；焦点滚动 250ms（`SmoothScrollView` / `RowList.SmoothRow`）；系统 animator scale=0 时全部跳过；T3/T4 不启用货架动效 |
 | 图标 | 24 网格线形图标（线宽 1.75、圆头圆角）；应用内 **Path 自绘**（`IconView` + `SvgPathParser`），启动图标为多密度 PNG，**禁用 VectorDrawable**（兼容 Android 4.x） |
 
@@ -70,14 +70,65 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 同目录 `boot-verify.json` 是这一次启动的全部 19 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
 与 HTML 预览的示意值不同属正常。
 
-## 本轮 UI 修订（针对评审 5 条意见）
+## 液态玻璃主题（本轮：透明液态玻璃 + 去臃肿文字）
+
+### 设计决策摘要
+
+| 决策点 | 结论 |
+|--------|------|
+| 定位 | 深色客厅大屏的「液态玻璃」层：墨色底上铺靛/紫/青三枚柔光斑，所有面板是悬浮在光斑上的磨砂玻璃，焦点是同一块玻璃被强调色点亮，而不是换一块实色底 |
+| 字体 | 系统内置字体；主文 `#F5F5F7`、次文 `#B6B6C4`（焦点 `#E6E6F0`）；字号沿用 28 / 20（磁贴标题）/ 18 / 14 / 12 sp |
+| 配色 | 墨底 `#08080E` + 环境光斑 靛 `#3D6FFF` 26% / 紫 `#7A3DFF` 20% / 青 `#1FB6B0` 16%；玻璃白纱 14%→4% + 16% 白 1dp 边；焦点玻璃 强调色 40%→26% + 55% 白边；强调 `#3D8BFF`；错误 `#FF5A5A` |
+| 密度 | 每张推荐卡只剩「应用图标 + 类别胶囊 + 标题」三件；设置磁贴只剩「图标 + 名称」；说明句、副标题全部移除 |
+| 布局 | 桌面三行不变（常用应用 / 推荐 / 应用）；设置中心因去掉副标题改为 2 列等宽玻璃磁贴（最小高 92dp）；行组件保持整行玻璃条（16dp 圆角） |
+| 移动端 → 电视端 | 移动端液态玻璃依赖强背景模糊做「折射」；电视端（API 28 无 `RenderEffect` 背景模糊）改用**低透明度分级 + 顶部白纱 + 1dp 高光边**表达玻璃，在 3m 视距下以「边缘高光 + 焦点染色」承担层次，不依赖实时模糊 |
+| 动效性格 | 克制、短促：焦点仍是 180ms `cubic-bezier(.4,0,.2,1)` 放大 + 抬升，玻璃染色随焦点状态切换（无扫光/涟漪动画），按下 90ms 回弹 0.97x |
+
+### 令牌（`Itv.java` 常量 == `scripts/render_preview.py`）
+
+| 令牌 | 值 | 用途 |
+|------|----|------|
+| `COLOR_BASE` | `#08080E` | 环境光底墨色（各 Activity 根背景改为 `Itv.ambient()`） |
+| `AMBIENT_BLOB_INDIGO / VIOLET / TEAL` | `#423D6FFF` / `#337A3DFF` / `#291FB6B0` | 径向柔光斑：中心 (14%,2%) r=0.62·max / (96%,20%) r=0.52 / (62%,106%) r=0.66 |
+| `COLOR_GLASS_TOP / BOTTOM` | `#24FFFFFF` / `#0AFFFFFF` | 玻璃白纱 14% → 4%（`Itv.glass(c, r, false)`） |
+| `COLOR_GLASS_FOCUS_TOP / BOTTOM` | `#663D8BFF` / `#423D8BFF` | 焦点玻璃 强调 40% → 26%（`Itv.glass(c, r, true)`） |
+| `COLOR_GLASS_EDGE / EDGE_FOCUS` | `#29FFFFFF` / `#8CFFFFFF` | 1dp 高光边 16% / 焦点 55% |
+| `COLOR_GLASS_SOFT` | `#38000000` | 22% 墨色「图标井」：图标盒底，保证强调色线形图标 ≥ 3:1 |
+| `Itv.glassTinted` | 顶 `blend(tint,白,0.06/焦点0.16)` α 0xBD/0xCC，底 `blend(tint,黑,0.72)` α 0xCC | 海报卡染色玻璃：应用主色透出来，仍是半透明 |
+| `COLOR_TEXT2` / `COLOR_TEXT_ON_FOCUS` | `#B6B6C4` / `#E6E6F0` | 次文（玻璃提亮）/ 焦点玻璃上的次文 |
+| 圆角 | 推荐卡与设置磁贴 20dp、列表行 16dp、chip 12dp、图标井 10–14dp | `Itv.glass` / `glassTinted` 圆角参数 |
+
+### 对比度（`tests/test_ui_contrast.py`，按最亮环境光像素实算）
+
+模型：在 1920×1080 画布上按 `Itv.ambient()` 的实际径向衰减逐点求最亮像素（靛斑左上角 → `rgb(22,35,76)`，L=0.0189），再叠加白纱 14% 玻璃或 40% 强调色焦点玻璃后计算 WCAG 对比度：
+
+| 组合 | 对比度 | 要求 |
+|------|--------|------|
+| TEXT / TEXT2 直接落在最亮环境光上 | 13.99 / 7.60 | ≥ 4.5 |
+| TEXT / TEXT2 落在玻璃顶面（最亮处） | 9.06 / 4.92 | ≥ 4.5 |
+| TEXT2 落在玻璃底面 | 6.79 | ≥ 4.5 |
+| 强调色图标落在图标井（玻璃顶 + 22% 墨） | 3.71 | ≥ 3.0 |
+| 焦点玻璃上 TEXT / TEXT_ON_FOCUS | 5.77 / 5.07 | ≥ 4.5 |
+| 染色玻璃海报 标题（顶/底/焦点） | 8.67 / 16.41 / 6.55 | ≥ 4.5 |
+| 海报类别胶囊白字 | ≥ 5.45 | ≥ 4.5 |
+| 主按钮深字 on 强调 `#3D8BFF` / 焦点白底深字 | 6.03 / 18.0 | ≥ 4.5 |
+
+> 实现说明：Android API 28 没有 `RenderEffect` 背景模糊，真机上的「玻璃」= 低透明度白纱渐变 + 1dp 高光边 + 环境光斑透出（`Itv.ambient` / `glass` / `glassTinted`）；HTML 预览额外加 `backdrop-filter: blur(22px) saturate(140%)` 以模拟同一效果，二者令牌一致。上方三星以上设备（API 31+）如需真实模糊可在 `Itv.glass` 里按 `Build.VERSION.SDK_INT` 追加 `RenderEffect`，本轮未做。
+
+### 去掉的文字（组件级）
+
+- `CardPoster`：删除 12sp 说明行与 `subtitle()` / `setSubtitle()`，只剩 图标 + 类别胶囊 + 标题（`AppRepository` 删掉 `DESCRIPTIONS` / `Entry.desc` / `description()`；商店海报用类别做胶囊）。
+- `SettingTile`：删除副标题（`SettingTile(c, icon, title)`），标题提到 20sp 粗体，圆角 20dp，图标井 + 强调色图标；`SettingsActivity.SECTIONS` 缩为 `{key, title, icon}`。
+- `SettingRow` / `OptionRow` / `AppIconView` / `StateView` / `Osd` / `HomeActivity` 信号源 chip / `SourceActivity` / `SetupActivity`：全部换成玻璃底，行/弹层/提示统一用 `Itv.glass`。
+
+## 上一轮 UI 修订（针对评审 5 条意见）
 
 ### 调研依据（不闭门造车）
 
 | 来源 | 结论 → 落地 |
 |------|-------------|
 | Android TV 设计指南 · 焦点系统（developer.android.com/design/ui/tv/guides/styles/focus-system） | 官方焦点提示 = scale（1.025 / 1.05 / 1.1）+ glow（阴影带 2–32dp）+ outline + 颜色；小元素推荐 1.1 → 卡片/图标 1.10x、整行 1.02x、8dp 抬升阴影，删除描边 |
-| Android TV 设计指南 · 卡片（.../guides/components/cards） | 卡片布局间距 20dp；宽卡片 16:9 类；紧凑卡片底部加半透明黑色渐变保证文字可读 → `CardPoster` 240×140dp、渐变底到 82% 黑、间距 20dp |
+| Android TV 设计指南 · 卡片（.../guides/components/cards） | 卡片布局间距 20dp；宽卡片 16:9 类；紧凑卡片底部加半透明黑色渐变保证文字可读 → 本轮改为 `CardPoster` 240×140dp 染色玻璃（底色 `blend(tint,黑,0.72)` α 0.80 保底），间距 20dp |
 | Android TV 设计指南 · 列表/滚动 | 列表滚动动画约 250ms，末位卡片露边提示还有内容 → `SmoothScrollView` / `RowList` smoothScrollTo，推荐行第 5 张露出约 88dp |
 | Material 3 motion（m3.material.io/styles/motion/easing-and-duration） | "begin & end on screen" 用 standard 曲线 + 200ms 档；小控件 100–150ms → 焦点 180ms `cubic-bezier(.4,0,.2,1)`、按下 90ms |
 | ioDroplet《TV Design Principles Part 2》 | 5% 边距、24px 基准字、避免纯白、货架布局、最后一项露边 → 过扫描 5%、行标题 18sp 粗体、保留 `#F5F5F7` 非纯白、三行货架 |
@@ -90,10 +141,10 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 
 - **无边框焦点**：`FocusFrame` 不再 `dispatchDraw` 描边；自身只做缩放（`FocusFrame.wrap(c, child, scale)`，默认 1.10），按下 OK 0.97x 回弹；`Itv.focusScale()` 给自管焦点的行/磁贴/chip。父容器 `clipChildren=false`、货架内边距 10dp 容纳 1.10x 溢出；`translationZ` 让放大项绘制在兄弟之上。
 - **去冗余 "ITV" 字眼**：应用名 → 桌面 / 设置 / 商店 / 维护 / 升级 / 诊断 / 向导（Legacy 4 版同名 + " 4"）；页面标题 `商店`、`首启向导 · 步骤 n / 5`、"系统应用内生效"、"按 OK 进入桌面"；保留 OS 品牌名仅首启欢迎语 `欢迎使用 ITV OS` 与系统属性 `ro.itv.*`。
-- **推荐卡片不再空荡**：`CardPoster` 新布局 - 左上 52dp 真实应用图标、右上类别胶囊（系统/应用）、底部 18sp 粗体标题 + 12sp 一句说明（图标取值 `ri.loadIcon(pm)`，说明来自 `AppRepository.DESCRIPTIONS`）；无图标时退回 `apps` 线形图标占位（商店目录卡）。
+- **推荐卡片不再空荡**：`CardPoster` 新布局 - 左上 52dp 真实应用图标、右上类别胶囊（系统/应用）、底部 18sp 粗体标题（图标取值 `ri.loadIcon(pm)`）；无图标时退回 `apps` 线形图标占位（商店目录卡）。本轮已去掉 12sp 说明行，卡片只留 图标 + 胶囊 + 标题。
 - **桌面三行一屏**：去掉"应用库"大横幅（与"应用"行重复且占 140dp），改为 时钟条 → **常用应用**（默认焦点）→ **推荐** → **应用**（"全部应用"磁贴收在常用应用行末，首屏可见，打开 `AppsActivity`；"应用"行只列应用）；1080p@240dpi + 5% 过扫描下总高约 585dp < 648dp 无需滚动。T3/T4 保持 4 列紧凑网格。
 - **wifi-off 图标**：旧路径丢掉了外弧与中弧的右半段（只剩下左侧残段 + 斜线），重画为 Lucide `wifi-off` 几何（同心圆 r=15/10/5，中心 (12,20)，圆头 1.75 线宽，斜线 2,2→22,22），`gen_icons.py` 重新生成 `PathIcons`。
-- **对比度**：`tests/test_ui_contrast.py` 计算所有文本/底色组合（含焦点态 tonal `#223960` 上 `#C9C9D2` = 7.0:1、主文 10.6:1、卡片渐变最差 6.97:1），正文 ≥ 4.5:1、图形 ≥ 3:1。顺带修正 `StateView` 重试按钮（旧版焦点白底白字 1.0:1 → 现在深色字 + 5.9/18.0）。
+- **对比度**：`tests/test_ui_contrast.py` 已改为液态玻璃合成模型（最亮环境光像素 → 玻璃/焦点玻璃 → 文本，见「液态玻璃主题」表），正文 ≥ 4.5:1、图形 ≥ 3:1。
 - **首屏焦点（真机验证暴露后修复）**：Android TV 焦点在触摸模式下也必须可取（`setFocusableInTouchMode(true)`）；`HomeActivity.focusDefault()` 只接受落在当前桌面层级内的焦点（避免把 decor/加载态误当成已有焦点而吞掉首次默认聚焦），并在窗口获得焦点时恢复；`ItvRuntime.init()` 预先写入 `Settings.Secure.immersive_mode_confirmations=confirmed`，避免 AOSP 首次全屏提示 "Viewing full screen" 盖住桌面并抢走窗口焦点（模拟器/带导航栏的设备会出现，纯电视无导航栏时不触发）。`itv_emu_verify.py` 新增第 19 项断言 `home_default_focus`（uiautomator 焦点节点须是首行入口）。
 - **后续（调研到但本轮不做）**：最近打开行、继续观看/观看历史、竖向导航、应用文件夹、万能卡片、壁纸/屏保商店。
 

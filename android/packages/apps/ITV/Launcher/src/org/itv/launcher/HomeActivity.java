@@ -85,7 +85,7 @@ public final class HomeActivity extends Activity {
         ItvRuntime.get().attach(this);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(root);
         state = new StateView(this);
         root.addView(state, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -198,8 +198,8 @@ public final class HomeActivity extends Activity {
             RowList posters = new RowList(this, "推荐");
             for (AppRepository.Entry e : AppRepository.recommended(apps, RECOMMEND_LIMIT)) {
                 final AppRepository.Entry app = e;
-                CardPoster p = new CardPoster(this, e.label, AppRepository.description(e),
-                        e.system ? "系统" : "应用", Itv.tileColor(e.pkg), e.icon);
+                CardPoster p = new CardPoster(this, e.label, e.system ? "系统" : "应用",
+                        Itv.tileColor(e.pkg), e.icon);
                 p.setTag(e.pkg);
                 p.setClickable(true);
                 p.setOnClickListener(new View.OnClickListener() {
@@ -309,7 +309,7 @@ public final class HomeActivity extends Activity {
         sourceChip.setOrientation(LinearLayout.HORIZONTAL);
         sourceChip.setGravity(Gravity.CENTER_VERTICAL);
         sourceChip.setPadding(Itv.dp(this, 16), Itv.dp(this, 8), Itv.dp(this, 14), Itv.dp(this, 8));
-        sourceChip.setBackground(Itv.roundRect(Itv.COLOR_CARD, 8, this));
+        sourceChip.setBackground(Itv.glass(this, 12, false));
         IconView sourceIcon = PathIcons.view(this, "source", 18, Itv.COLOR_TEXT);
         sourceChip.addView(sourceIcon);
         TextView sourceLabel = Itv.text(this, "信号源", Itv.SP_BODY, Itv.COLOR_TEXT, true);
@@ -330,7 +330,7 @@ public final class HomeActivity extends Activity {
         sourceChip.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
-                v.setBackground(Itv.roundRect(hasFocus ? Itv.COLOR_OVERLAY : Itv.COLOR_CARD, 8, HomeActivity.this));
+                v.setBackground(Itv.glass(HomeActivity.this, 12, hasFocus));
             }
         });
         FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip, Itv.FOCUS_SCALE_CHIP);

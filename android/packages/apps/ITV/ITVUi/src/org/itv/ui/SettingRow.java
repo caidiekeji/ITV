@@ -29,14 +29,14 @@ public final class SettingRow extends LinearLayout {
         setFocusable(true);
         setFocusableInTouchMode(true);
         setPadding(Itv.dp(c, 20), Itv.dp(c, 12), Itv.dp(c, 16), Itv.dp(c, 12));
-        setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, c));
+        setBackground(Itv.glass(c, 16, false));
 
         if (iconName != null) {
             LinearLayout box = new LinearLayout(c);
             box.setOrientation(HORIZONTAL);
             box.setGravity(Gravity.CENTER);
             box.setFocusable(false);
-            box.setBackground(Itv.roundRect(Itv.COLOR_OVERLAY, 10, c));
+            box.setBackground(Itv.roundRect(Itv.COLOR_GLASS_SOFT, 10, c));
             icon = PathIcons.view(c, iconName, 22, Itv.COLOR_ACCENT);
             int pad = Itv.dp(c, 8);
             box.setPadding(pad, pad, pad, pad);
@@ -90,8 +90,7 @@ public final class SettingRow extends LinearLayout {
     }
 
     private void applyFocus() {
-        setBackground(Itv.roundRect(focused ? Itv.blend(Itv.COLOR_CARD, Itv.COLOR_ACCENT, 0.30f)
-                : Itv.COLOR_CARD, 12, getContext()));
+        setBackground(Itv.glass(getContext(), 16, focused));
         chevron.setColor(focused ? Itv.COLOR_TEXT : Itv.COLOR_TEXT2);
         subtitle.setTextColor(focused ? Itv.COLOR_TEXT_ON_FOCUS : Itv.COLOR_TEXT2);
         value.setTextColor(focused ? Itv.COLOR_TEXT_ON_FOCUS : Itv.COLOR_TEXT2);

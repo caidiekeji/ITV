@@ -40,7 +40,7 @@ public final class SetupActivity extends Activity {
         Itv.setupWindow(this);
         ItvRuntime.get().attach(this);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(root);
         setContentView(root);
         Itv.applyOverscan(this, root);
         osd = Osd.attach(this);
@@ -150,7 +150,7 @@ public final class SetupActivity extends Activity {
         final TextView preview = Itv.text(this, "⑤ 边框预览 ⑤", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         preview.setGravity(Gravity.CENTER);
         preview.setPadding(Itv.dp(this, 16), Itv.dp(this, 16), Itv.dp(this, 16), Itv.dp(this, 16));
-        preview.setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, this));
+        preview.setBackground(Itv.glass(this, 16, false));
         SettingRow.addSpaced(col, preview, 16);
 
         final SettingRow overscan = new SettingRow(this, "过扫描校正",

@@ -64,7 +64,7 @@ public final class OtaActivity extends Activity {
 
     private void renderHome() {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(

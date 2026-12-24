@@ -78,7 +78,7 @@ public final class AppIconView extends LinearLayout {
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
             public void onFocusChange(android.view.View v, boolean hasFocus) {
-                setBackground(Itv.roundRect(hasFocus ? Itv.COLOR_OVERLAY : 0x00000000, 16, getContext()));
+                setBackground(hasFocus ? Itv.glass(getContext(), 18, false) : Itv.roundRect(0x00000000, 18, getContext()));
                 label.setTextColor(hasFocus ? Itv.COLOR_TEXT : Itv.COLOR_TEXT2);
             }
         });

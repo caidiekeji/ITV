@@ -60,7 +60,7 @@ public final class Osd {
         LinearLayout panel = new LinearLayout(ctx);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Itv.dp(ctx, 24), Itv.dp(ctx, 18), Itv.dp(ctx, 24), Itv.dp(ctx, 18));
-        panel.setBackground(Itv.roundRect(Itv.COLOR_OVERLAY, 16, ctx));
+        panel.setBackground(Itv.glass(ctx, 20, false));
 
         TextView label = Itv.text(ctx, "音量 " + p, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
         panel.addView(label, new LinearLayout.LayoutParams(
@@ -105,7 +105,7 @@ public final class Osd {
         }
         TextView banner = Itv.text(ctx, "信号源 · " + (sourceName == null ? "" : sourceName), Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
         banner.setPadding(Itv.dp(ctx, 28), Itv.dp(ctx, 16), Itv.dp(ctx, 28), Itv.dp(ctx, 16));
-        banner.setBackground(Itv.roundRect(Itv.COLOR_OVERLAY, 12, ctx));
+        banner.setBackground(Itv.glass(ctx, 14, false));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = Itv.dp(ctx, 32);
@@ -128,7 +128,7 @@ public final class Osd {
         }
         TextView card = Itv.text(ctx, message, Itv.SP_BODY, Itv.COLOR_TEXT, false);
         card.setPadding(Itv.dp(ctx, 18), Itv.dp(ctx, 12), Itv.dp(ctx, 18), Itv.dp(ctx, 12));
-        card.setBackground(Itv.roundRect(Itv.COLOR_OVERLAY, 12, ctx));
+        card.setBackground(Itv.glass(ctx, 14, false));
         card.setMaxWidth(Itv.dp(ctx, 360));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

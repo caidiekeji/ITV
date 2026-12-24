@@ -16,7 +16,7 @@ public final class StateView extends FrameLayout {
 
     public StateView(Context c) {
         super(c);
-        setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(this);
     }
 
     private LinearLayout ensureCenter() {

@@ -25,7 +25,7 @@ public final class AppsActivity extends Activity {
         ItvRuntime.get().attach(this);
 
         SmoothScrollView sv = new SmoothScrollView(this);
-        sv.setBackgroundColor(Itv.COLOR_BG);
+        Itv.ambient(sv);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setClipChildren(false);
