@@ -115,8 +115,20 @@ public final class Itv {
         return new FrameLayout.LayoutParams(width, height);
     }
 
-    public static View spacer(Context c, int heightDp) {
-        View v = new View(c);
+    /**
+     * Fixed-height blank spacer. The height lives in onMeasure, not only in LayoutParams: a plain
+     * View under an AT_MOST spec (a vertical LinearLayout with MATCH_PARENT height, e.g. the setup
+     * wizard) reports the whole remaining height as its measured height, and addSpaced() replaces
+     * the LayoutParams with WRAP_CONTENT anyway. Either way the spacer would swallow the screen.
+     */
+    public static View spacer(Context c, final int heightDp) {
+        final Context ctx = c;
+        View v = new View(c) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec), dp(ctx, heightDp));
+            }
+        };
         v.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, heightDp)));
         return v;
     }

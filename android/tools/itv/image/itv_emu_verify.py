@@ -426,9 +426,13 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
             time.sleep(settle)
             if screencap(emu, path):
                 st = png_stats(path)
+                blank = is_blank(st)
+                if blank:                       # keep the accessibility tree of a blank screen for debugging
+                    emu.adb_sh(["shell", "uiautomator dump /sdcard/itv_ui.xml"], timeout=60)
+                    emu.adb_sh(["pull", "/sdcard/itv_ui.xml", str(shots_dir / (name[:-4] + ".ui.xml"))], timeout=60)
                 result["screenshots"].append({"file": "screenshots/" + name, "activity": resumed_activity(emu),
                                               "expect_package": expect, "size": path.stat().st_size,
-                                              "blank": is_blank(st), "stats": st})
+                                              "blank": blank, "stats": st})
         check("screenshots_captured", len(result["screenshots"]) == len(SHOTS),
               "%d/%d screenshots" % (len(result["screenshots"]), len(SHOTS)))
         wrong = [s["file"] + " -> " + (s["activity"] or "?") for s in result["screenshots"]
