@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,7 @@ TOOLS = ROOT / "android" / "tools" / "itv"
 for p in ("common", "repack", "image"):
     sys.path.insert(0, str(TOOLS / p))
 
+import itv_emu_verify  # noqa: E402
 import itv_image  # noqa: E402
 import itv_repack  # noqa: E402
 from itv_common import sha256_file  # noqa: E402
@@ -168,6 +170,15 @@ class BuildTest(unittest.TestCase):
             self.assertIn("%s=%s" % (k, v), prop)
         self.assertIn("ro.build.fingerprint=AOSP/test/fixture:9/OPEN/1:userdebug/test-keys", prop)
         self.assertEqual(e.fsck()[0], 0)
+        # every new dir/file must carry the stock SELinux label (enforcing Android denies priv_app unlabeled files)
+        want = (itv_image.SELINUX_LABEL + "\0").encode()
+        self.assertEqual(m["verification"]["selinux_label"], itv_image.SELINUX_LABEL)
+        self.assertEqual(m["verification"]["selinux_labels_verified"], len(m["verification"]["labeled_paths"]))
+        # 7 dirs + 7 apks + bootanimation/init/keylayout + build.prop (fixture APKs are not real APKs -> no permissions xml)
+        self.assertEqual(len(m["verification"]["labeled_paths"]), 7 * 2 + 4)
+        for path in m["verification"]["labeled_paths"]:
+            self.assertEqual(itv_image.xattr_bytes(e, path), want, path)
+        self.assertEqual(itv_image.xattr_bytes(e, "/system/build.prop"), want)
         self.assertTrue((self.tmp / "out" / "CHANGELOG.md").is_file())
         self.assertTrue((self.tmp / "out" / "FLASH.txt").is_file())
         cm = (self.tmp / "out" / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -235,6 +246,42 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(p["aosp_lunch"], "itv_s905x4-user")
         self.assertEqual(p["image_status"], "requires_vendor_bsp")
         self.assertTrue(p["device_mk"].endswith("itv_s905x4.mk"))
+
+
+class EmuVerifyHelpersTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="itv_emu_helpers_"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_component_is_accepts_abbreviated_and_full(self):
+        c = itv_emu_verify.component_is
+        self.assertTrue(c("org.itv.launcher/.HomeActivity", "org.itv.launcher", "HomeActivity"))
+        self.assertTrue(c("org.itv.launcher/org.itv.launcher.HomeActivity", "org.itv.launcher", "HomeActivity"))
+        self.assertFalse(c("com.android.settings/.Settings", "org.itv.launcher", "HomeActivity"))
+        self.assertFalse(c("", "org.itv.launcher", "HomeActivity"))
+
+    def _png(self, name, w, h, pixel):
+        raw = b"".join(b"\x00" + b"".join(pixel(x, y) for x in range(w)) for y in range(h))
+        def chunk(t, b):
+            return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xffffffff)
+        png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+        path = self.tmp / name
+        path.write_bytes(png)
+        return path
+
+    def test_png_stats_separates_blank_screen_from_ui(self):
+        black = self._png("black.png", 64, 36, lambda x, y: b"\x00\x00\x00")
+        self.assertTrue(itv_emu_verify.is_blank(itv_emu_verify.png_stats(black)))
+        navy = self._png("navy.png", 64, 36, lambda x, y: bytes((11, 18, 32)))
+        self.assertTrue(itv_emu_verify.is_blank(itv_emu_verify.png_stats(navy)))
+        ui = self._png("ui.png", 64, 36, lambda x, y: bytes((240, 244, 248)) if (y % 3 == 0 and x % 2 == 0)
+                       else (bytes((32, 160, 140)) if y % 5 == 0 else bytes((11, 18, 32))))
+        st = itv_emu_verify.png_stats(ui)
+        self.assertGreaterEqual(st["colors"], 3)
+        self.assertFalse(itv_emu_verify.is_blank(st))
 
 
 if __name__ == "__main__":

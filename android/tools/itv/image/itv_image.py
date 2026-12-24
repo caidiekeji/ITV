@@ -21,6 +21,11 @@ What gets built into the image (the complete ITV main suite, PRD FR-01..FR-14):
 Safety rules (same discipline as itv-repack):
   * container size, GPT table and every partition other than "system" are never touched;
   * free-space is checked before writing; no resize, no silent truncation (E_NO_SPACE);
+  * every injected dir/file gets the same SELinux label as the stock files it replaces
+    (security.selinux = u:object_r:system_file:s0, NUL terminated) — debugfs writes bare
+    inodes without xattrs, and an enforcing Android labels them "unlabeled", which blocks
+    priv_app from opening the APK ("Failed to open APK ... I/O error", Resources == null);
+    each label is read back and compared (E_LABEL);
   * every injected file is read back and compared by size + sha256; removed dirs must be gone;
   * e2fsck -fn must be clean; any failure removes partial artifacts and exits non-zero.
 
@@ -54,6 +59,9 @@ from itv_repack import Ext4, patch_build_prop, remove_tree  # noqa: E402
 
 MAIN_SUITE = ["ITVLauncher", "ITVSettings", "ITVStore", "ITVMaintainer", "ITVOta", "ITVDiag", "ITVSetup"]
 EXT4_MAGIC_OFFSET = 0x438
+# every stock file/dir under /system carries this label (verified on the base image); new inodes need it too
+SELINUX_LABEL = "u:object_r:system_file:s0"
+SELINUX_XATTR = "security.selinux"
 
 
 class ImageError(Exception):
@@ -139,6 +147,13 @@ def ext4_space(image):
     bs = num("Block size")
     return {"block_size": bs, "blocks": num("Block count"), "free_blocks": num("Free blocks"),
             "free_bytes": num("Free blocks") * bs}
+
+
+def xattr_bytes(ext4, path, name=SELINUX_XATTR):
+    """Raw value of an inode's extended attribute (None when absent)."""
+    out = ext4.query("ea_get -x %s %s" % (path, name))
+    m = re.search(r"\(\d+\)\s*=\s*([0-9a-fA-F ]+)", out)
+    return bytes.fromhex(m.group(1).replace(" ", "")) if m else None
 
 
 def apk_info(apk, bt_dir):
@@ -272,6 +287,15 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
         for app in removed:
             cmds += remove_tree(ext4, app["dir"])
 
+        # debugfs creates inodes without xattrs -> label every new dir/file like the stock /system tree
+        label_file = work / "selinux.label"
+        label_file.write_bytes((SELINUX_LABEL + "\0").encode())
+        labeled, made_dirs = [], set()
+
+        def relabel(path):
+            cmds.append("ea_set -f %s %s %s" % (label_file, path, SELINUX_XATTR))
+            labeled.append(path)
+
         # 2) inject the ITV suite + assets, collect expected checksums
         injected = []
         def put(target, src, kind):
@@ -279,11 +303,14 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
             if not src.is_file():
                 raise ImageError("E_INPUT", "%s missing: %s" % (kind, src))
             parent = target.rsplit("/", 1)[0]
-            if not ext4.exists(parent):
+            if parent not in made_dirs and not ext4.exists(parent):
                 cmds.append("mkdir " + parent)
+                made_dirs.add(parent)
+                relabel(parent)
             if ext4.exists(target):
                 cmds.append("rm " + target)
             cmds.append("write %s %s" % (src, target))
+            relabel(target)
             injected.append({"target": target.lstrip("/"), "kind": kind, "source": src.name,
                              "size": src.stat().st_size, "sha256": sha256_file(src)})
 
@@ -330,6 +357,7 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
         tmp_prop.write_text(new_prop, encoding="utf-8")
         cmds.append("rm /system/build.prop")
         cmds.append("write %s /system/build.prop" % tmp_prop)
+        relabel("/system/build.prop")
         injected.append({"target": "system/build.prop", "kind": "props", "source": "build.prop",
                          "size": tmp_prop.stat().st_size, "sha256": sha256_file(tmp_prop)})
 
@@ -350,6 +378,11 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
             data = ext4.cat("/" + item["target"])
             if data is None or len(data) != item["size"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
                 raise ImageError("E_VERIFY", "injected file mismatch: " + item["target"])
+        want_label = (SELINUX_LABEL + "\0").encode()
+        for path in labeled:
+            got_label = xattr_bytes(ext4, path)
+            if got_label != want_label:
+                raise ImageError("E_LABEL", "SELinux label not set on %s (got %r)" % (path, got_label))
         for app in removed:
             if ext4.exists(app["dir"]):
                 raise ImageError("E_VERIFY", "failed to remove stock launcher dir: " + app["dir"])
@@ -391,6 +424,8 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
             "injected": injected,
             "space": {"free_bytes_before": before["free_bytes"], "free_bytes_after": after["free_bytes"]},
             "verification": {"e2fsck": "clean", "injected_verified": len(injected),
+                             "selinux_label": SELINUX_LABEL, "selinux_labels_verified": len(labeled),
+                             "labeled_paths": labeled,
                              "removed_verified": len(removed), "container_size_unchanged": True},
         }
         manifest_path = out_dir / "manifest.json"
@@ -429,8 +464,10 @@ def _write_changelog(m, path):
                                                 m["base"].get("android_sdk")),
              "- 基底: `%s` sha256=`%s`" % (m["base"]["name"], m["base"]["sha256"]),
              "- 产物: `%s` sha256=`%s`（%d 字节）" % (m["image"], m["image_sha256"], m["image_size"]),
-             "- 校验: e2fsck 干净；%d 个注入文件逐一回读 sha256 一致；%d 个原厂桌面目录已删除；容器尺寸未变" % (
-                 m["verification"]["injected_verified"], m["verification"]["removed_verified"]), "",
+             "- 校验: e2fsck 干净；%d 个注入文件逐一回读 sha256 一致；%d 个新建目录/文件回读 SELinux 标签 `%s`；"
+             "%d 个原厂桌面目录已删除；容器尺寸未变" % (
+                 m["verification"]["injected_verified"], m["verification"]["selinux_labels_verified"],
+                 m["verification"]["selinux_label"], m["verification"]["removed_verified"]), "",
              "## 删除（单一 HOME）", ""]
     for a in m["removed"]:
         lines.append("- `%s`（%s，匹配方式 %s）" % (a["dir"], a["package"] or a["name"], a["method"]))

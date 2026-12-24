@@ -15,9 +15,12 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
+import tempfile
 import time
+import zlib
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -26,9 +29,14 @@ from itv_common import ROOT, dump_json, sha256_file  # noqa: E402
 
 SYSTEM_IMAGE_KEY = "system-images;android-28;default;x86_64"
 DEFAULT_SYSDIR = "system-images/android-28/default/x86_64"
+SELINUX_LABEL = "u:object_r:system_file:s0"
+# everything itv-image creates in /system must be readable by priv_app (same label as stock files)
+SELINUX_PROBE = ["/system/priv-app/ITV*", "/system/media/bootanimation.zip", "/system/etc/init/init.itv.rc",
+                 "/system/etc/permissions/privapp-permissions-itv.xml", "/system/usr/keylayout/*.kl",
+                 "/system/build.prop"]
 SHOTS = [
     # (action, activity to expect, screenshot name, settle seconds)
-    ("home", None, "real-01-home.png", 3),
+    ("home", "org.itv.launcher", "real-01-home.png", 3),
     ("key:KEYCODE_DPAD_DOWN", "org.itv.launcher", "real-02-home-focus.png", 1.2),
     ("am:org.itv.settings/org.itv.settings.SettingsActivity", "org.itv.settings", "real-03-settings.png", 2.5),
     ("am:org.itv.store/org.itv.store.StoreActivity", "org.itv.store", "real-04-store.png", 2.5),
@@ -203,6 +211,99 @@ def screencap(emu, path):
     return True
 
 
+def component_is(resolved, package, activity):
+    """Match `cmd package resolve-activity --brief` output (may be abbreviated as pkg/.Act)."""
+    resolved = resolved.strip()
+    if "/" not in resolved:
+        return False
+    p, a = resolved.split("/", 1)
+    if a.startswith("."):
+        a = p + a
+    return p == package and a.rsplit(".", 1)[-1] == activity
+
+
+def device_sha(emu, remote):
+    """sha256 of a file inside the booted system (adb pull + local hash; API 28 toybox has no sha256sum)."""
+    with tempfile.NamedTemporaryFile(delete=False) as f:
+        tmp = f.name
+    try:
+        os.unlink(tmp)                                    # adb pull wants a fresh destination
+        rc, out = emu.adb_sh(["pull", remote, tmp], timeout=120)
+        if rc != 0 or not Path(tmp).is_file():
+            return ""
+        return sha256_file(tmp)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def png_stats(path):
+    """Blank-screen detector (stdlib only): share of non-dark pixels and number of coarse colours.
+
+    A screencap that shows only a black/uniform screen has non_dark ~0 and colors <= 2; a real UI
+    (text, tiles, icons, accent colours) is well above both thresholds.
+    """
+    data = Path(path).read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, idat, w, h, ct = 8, bytearray(), 0, 0, 0
+    while pos + 12 <= len(data):
+        ln = struct.unpack(">I", data[pos:pos + 4])[0]
+        typ, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + ln]
+        pos += 12 + ln
+        if typ == b"IHDR":
+            w, h, bd, ct, _, _, il = struct.unpack(">IIBBBBB", body)
+            if bd != 8 or ct not in (2, 6) or il != 0:
+                return None
+        elif typ == b"IDAT":
+            idat += body
+        elif typ == b"IEND":
+            break
+    if not w or not h:
+        return None
+    bpp = 4 if ct == 6 else 3
+    stride = w * bpp
+    raw = zlib.decompress(bytes(idat))
+    prev = bytearray(stride)
+    total = lit = 0
+    palette = set()
+    for y in range(h):
+        base = y * (stride + 1)
+        f = raw[base]
+        line = bytearray(raw[base + 1:base + 1 + stride])
+        if f == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 0xFF
+        elif f == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif f == 3:
+            for i in range(stride):
+                line[i] = (line[i] + (((line[i - bpp] if i >= bpp else 0) + prev[i]) >> 1)) & 0xFF
+        elif f == 4:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 0xFF
+        elif f != 0:
+            return None
+        prev = line
+        for x in range(0, stride, 4 * bpp):               # every 4th pixel is plenty for a blank test
+            r, g, bl = line[x], line[x + 1], line[x + 2]
+            total += 1
+            if max(r, g, bl) > 64:
+                lit += 1
+            palette.add(((r >> 4) << 8) | ((g >> 4) << 4) | (bl >> 4))
+    return {"non_dark": round(lit / total, 4) if total else 0.0, "colors": len(palette)}
+
+
+def is_blank(stats):
+    return not stats or stats["non_dark"] < 0.01 or stats["colors"] < 3
+
+
 def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeout=600, keep=False):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -270,7 +371,7 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         # 4) stock launcher gone, ITVLauncher is the HOME
         stock_gone = "package:com.android.launcher3" not in pkgs
         check("stock_launcher_removed", stock_gone, "com.android.launcher3 absent=%s" % stock_gone)
-        check("home_is_itv_launcher", "org.itv.launcher/org.itv.launcher.HomeActivity" in home,
+        check("home_is_itv_launcher", component_is(home, "org.itv.launcher", "HomeActivity"),
               "resolved HOME: %s" % home)
 
         # 5) the resumed (foreground) activity is our launcher
@@ -280,41 +381,75 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         # 6) injected files inside the booted system match the build (bootanimation + launcher apk)
         boot_sha = [i["sha256"] for i in manifest["injected"] if i["kind"] == "bootanimation"]
         if boot_sha:
-            rc, got = emu.adb_sh(["shell", "sha256sum", "/system/media/bootanimation.zip"], timeout=20)
-            got_sha = got.split()[0] if got.split() else ""
+            got_sha = device_sha(emu, "/system/media/bootanimation.zip")
             check("bootanimation_in_image", got_sha == boot_sha[0], "device=%s" % got_sha[:16])
         launcher_sha = manifest["apks"][0]["sha256"]
-        rc, got = emu.adb_sh(["shell", "sha256sum", "/system/priv-app/ITVLauncher/ITVLauncher.apk"], timeout=20)
-        got_sha = got.split()[0] if got.split() else ""
+        got_sha = device_sha(emu, "/system/priv-app/ITVLauncher/ITVLauncher.apk")
         check("launcher_apk_in_image", got_sha == launcher_sha, "device=%s" % got_sha[:16])
+
+        # 6b) SELinux labels on everything itv-image created (enforcing Android denies priv_app unlabeled files)
+        rc, lsz = emu.adb_sh(["shell", "ls -Zd " + " ".join(SELINUX_PROBE)], timeout=30)
+        rows = [l.strip() for l in lsz.splitlines() if l.strip()]
+        unl = [l for l in rows if SELINUX_LABEL not in l]
+        check("selinux_labels", not unl and len(rows) >= 12,
+              "%d paths labeled %s" % (len(rows), SELINUX_LABEL) if not unl and len(rows) >= 12
+              else "bad/missing (%d rows): %s" % (len(rows), (unl or rows)[:6]))
+        rc, lc = emu.adb_sh(["logcat", "-d"], timeout=60)
+        avc = [l.strip() for l in lc.splitlines()
+               if "avc: denied" in l and ("itv" in l.lower() or "unlabeled" in l)]
+        check("no_selinux_denials", not avc, "avc denials touching ITV/unlabeled: %d" % len(avc) if not avc
+              else avc[:3])
 
         # 7) first-boot provisioning completed (the AOSP provisioner ran before our launcher took over)
         rc, prov = emu.adb_sh(["shell", "settings", "get", "global", "device_provisioned"], timeout=20)
         check("device_provisioned", prov.strip() == "1", "device_provisioned=%s" % prov.strip())
 
-        # 8) launcher process alive, no crash records for org.itv
+        # 8) launcher process alive
         rc, pid = emu.adb_sh(["shell", "pidof", "org.itv.launcher"], timeout=15)
         check("launcher_process_alive", bool(pid.strip()), "pid=%s" % pid.strip())
-        rc, crash = emu.adb_sh(["logcat", "-d", "-b", "crash"], timeout=30)
-        itv_crash = [l for l in crash.splitlines() if "org.itv" in l or "itv" in l.lower() and "FATAL" in l]
-        check("no_itv_crash", not itv_crash, "crash buffer entries for ITV: %d" % len(itv_crash) if not itv_crash
-              else itv_crash[:3])
 
-        # 9) real screenshots from the booted image
+        # 9) real screenshots from the booted image: right app in front, and not a blank frame
         shots_dir = out / "screenshots"
         shots_dir.mkdir(parents=True, exist_ok=True)
         for action, expect, name, settle in SHOTS:
             path = shots_dir / name
             if action.startswith("am:"):
-                emu.adb_sh(["shell", "am", "start", "-n", action[3:]], timeout=30)
+                rc, out_am = emu.adb_sh(["shell", "am", "start", "-n", action[3:]], timeout=30)
+                started = "Error" not in out_am and "Exception" not in out_am
+                if not started:
+                    print("[WARN] am start %s -> %s" % (action[3:], out_am.strip()[:200]))
             elif action.startswith("key:"):
                 emu.adb_sh(["shell", "input", "keyevent", action[4:]], timeout=20)
             time.sleep(settle)
             if screencap(emu, path):
+                st = png_stats(path)
                 result["screenshots"].append({"file": "screenshots/" + name, "activity": resumed_activity(emu),
-                                              "expect_package": expect, "size": path.stat().st_size})
+                                              "expect_package": expect, "size": path.stat().st_size,
+                                              "blank": is_blank(st), "stats": st})
         check("screenshots_captured", len(result["screenshots"]) == len(SHOTS),
               "%d/%d screenshots" % (len(result["screenshots"]), len(SHOTS)))
+        wrong = [s["file"] + " -> " + (s["activity"] or "?") for s in result["screenshots"]
+                 if s["expect_package"] and not s["activity"].startswith(s["expect_package"])]
+        check("screens_show_expected_app", not wrong,
+              "all %d screenshots show the expected ITV app" % len(SHOTS) if not wrong else wrong)
+        blanks = [s["file"] + " " + str(s["stats"]) for s in result["screenshots"] if s["blank"]]
+        check("screenshots_not_blank", not blanks and len(result["screenshots"]) == len(SHOTS),
+              "all screenshots have real UI content" if not blanks else blanks)
+
+        # 10) after all app launches: no ITV crash in the crash buffer, no crash/ANR dialog on screen
+        rc, crash = emu.adb_sh(["logcat", "-d", "-b", "crash"], timeout=30)
+        itv_crash = [l.strip() for l in crash.splitlines() if "org.itv" in l]
+        check("no_itv_crash", not itv_crash, "crash buffer entries for ITV: %d" % len(itv_crash) if not itv_crash
+              else itv_crash[:3])
+        rc, wins = emu.adb_sh(["shell", "dumpsys window windows"], timeout=30)
+        dialogs = [l.strip() for l in wins.splitlines()
+                   if "Application Error" in l or "Application Not Responding" in l or "keeps stopping" in l]
+        check("no_crash_dialogs", not dialogs, "no system crash/ANR dialog" if not dialogs else dialogs[:3])
+        rc, lc2 = emu.adb_sh(["logcat", "-d"], timeout=60)
+        avc2 = [l.strip() for l in lc2.splitlines()
+                if "avc: denied" in l and ("itv" in l.lower() or "unlabeled" in l)]
+        check("no_selinux_denials_after_launch", not avc2,
+              "avc denials after launching every app: %d" % len(avc2) if not avc2 else avc2[:3])
 
         result["device"] = {
             "fingerprint": emu.adb_sh(["shell", "getprop", "ro.build.fingerprint"])[1].strip(),
