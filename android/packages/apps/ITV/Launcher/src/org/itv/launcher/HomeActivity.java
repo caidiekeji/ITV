@@ -64,6 +64,10 @@ public final class HomeActivity extends Activity {
     private boolean refreshOnResume;
     private String pendingFocusPkg;
     private String focusedPkg;
+    /** The "信号源" chip: focusable, but never the default landing spot on cold boot. */
+    private LinearLayout sourceChip;
+    /** True once a deliberate focus target (常用应用 tile / restored tile) has been accepted. */
+    private boolean initialFocusDone;
 
     private final Runnable clockTick = new Runnable() {
         @Override
@@ -161,6 +165,8 @@ public final class HomeActivity extends Activity {
     private void buildHome() {
         boolean compact = DegradationMatrix.compactHome(ItvRuntime.get().probe());
         defaultFocus = null;
+        initialFocusDone = false;
+        sourceChip = null;
         home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
         home.setClipChildren(false);
@@ -299,7 +305,7 @@ public final class HomeActivity extends Activity {
         bar.addView(netBox, nblp);
 
         // Source switch entry: focusing it costs one D-pad move, OK opens the source list.
-        final LinearLayout sourceChip = new LinearLayout(this);
+        sourceChip = new LinearLayout(this);
         sourceChip.setOrientation(LinearLayout.HORIZONTAL);
         sourceChip.setGravity(Gravity.CENTER_VERTICAL);
         sourceChip.setPadding(Itv.dp(this, 16), Itv.dp(this, 8), Itv.dp(this, 14), Itv.dp(this, 8));
@@ -328,9 +334,6 @@ public final class HomeActivity extends Activity {
             }
         });
         FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip, Itv.FOCUS_SCALE_CHIP);
-        if (defaultFocus == null) {
-            defaultFocus = sourceChip;
-        }
         bar.addView(chipFrame, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -408,10 +411,17 @@ public final class HomeActivity extends Activity {
 
     private void focusDefault() {
         View cur = getCurrentFocus();
+        // The window's automatic first-focus lands on the first focusable view in the layout,
+        // which is the clock-bar 信号源 chip; before any deliberate target is accepted that does
+        // not count as the user's position, so move to the intended default instead.
+        if (!initialFocusDone && cur == sourceChip) {
+            cur = null;
+        }
         // Only a focus inside the current home counts: right after showReady() the window may still
         // report the decor (or the removed loading view) as focused, which used to swallow the
         // very first default-focus request and left the cold-boot home with no visible focus.
         if (isInHome(cur) && cur.isAttachedToWindow()) {
+            initialFocusDone = true;
             focusedPkg = cur.getTag() instanceof String ? (String) cur.getTag() : null;
             return;
         }
@@ -433,20 +443,27 @@ public final class HomeActivity extends Activity {
             return;
         }
         final View retry = target;
-        if (!retry.requestFocus()) {
-            // Not attached/measured in this frame: retry after the next layout and once more after
-            // 150ms (covers a window that is still gaining focus during cold boot).
-            Runnable again = new Runnable() {
-                @Override
-                public void run() {
-                    if (!isInHome(getCurrentFocus())) {
-                        retry.requestFocus();
-                    }
-                }
-            };
-            retry.post(again);
-            retry.postDelayed(again, 150);
+        if (retry.requestFocus() && isInHome(getCurrentFocus())) {
+            initialFocusDone = true;
+            return;
         }
+        // Not attached/measured in this frame: retry after the next layout and once more after
+        // 150ms (covers a window that is still gaining focus during cold boot).
+        Runnable again = new Runnable() {
+            @Override
+            public void run() {
+                View f = getCurrentFocus();
+                if (f != null && isInHome(f) && !(!initialFocusDone && f == sourceChip)) {
+                    initialFocusDone = true;
+                    return;
+                }
+                if (retry.requestFocus() && isInHome(getCurrentFocus())) {
+                    initialFocusDone = true;
+                }
+            }
+        };
+        retry.post(again);
+        retry.postDelayed(again, 150);
     }
 
     @Override
