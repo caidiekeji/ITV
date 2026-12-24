@@ -67,7 +67,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 
 `design/preview/real/real-01-home.png … real-08-setup.png` 是 CI 把构建出的系统镜像在 Android 模拟器里
 **真实启动后**用 `screencap` 截的（不是 HTML 复刻）：桌面 / 桌面焦点下移 / 设置 / 商店 / 升级 / 诊断 / 维护 / 首启向导，
-同目录 `boot-verify.json` 是这一次启动的全部 18 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
+同目录 `boot-verify.json` 是这一次启动的全部 19 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
 与 HTML 预览的示意值不同属正常。
 
 ## 本轮 UI 修订（针对评审 5 条意见）
@@ -82,7 +82,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 | Material 3 motion（m3.material.io/styles/motion/easing-and-duration） | "begin & end on screen" 用 standard 曲线 + 200ms 档；小控件 100–150ms → 焦点 180ms `cubic-bezier(.4,0,.2,1)`、按下 90ms |
 | ioDroplet《TV Design Principles Part 2》 | 5% 边距、24px 基准字、避免纯白、货架布局、最后一项露边 → 过扫描 5%、行标题 18sp 粗体、保留 `#F5F5F7` 非纯白、三行货架 |
 | Google TV「Your Apps」行（Light Reading，Google I/O 2024） | 桌面把应用行做成专门的"你的应用"货架，一行可见更多应用、并提供排序 ▸ 本轮做成"常用应用"行（6 个，按使用频率排序） |
-| 当贝桌面（官网/教程） | 常用应用固定 5 席，支持按使用频率"智能排序"、置顶/替换/移除 → `AppRepository.frequent()`：桌面启动次数（自有 prefs，无权限）×10min + 系统 UsageStats 14 天前台时长（特权桌面持有 `PACKAGE_USAGE_STATS`，已写入生成的 `privapp-permissions-itv.xml`），冷启动无数据时按系统应用固定顺序兜底 |
+| 当贝桌面（官网/教程） | 常用应用固定 5 席，支持按使用频率"智能排序"、置顶/替换/移除 → `AppRepository.frequent()`：桌面启动次数（自有 prefs，无权限）×10min + 系统 UsageStats 14 天前台时长（特权桌面持有 `PACKAGE_USAGE_STATS`，已写入生成的 `privapp-permissions-itv.xml`），冷启动无数据时按系统应用固定顺序兜底；系统 UsageStats 单桶 < 60s 视为开机噪声不计（FallbackHome 经 `com.android.settings` 积累的几秒前台时长，不能挤掉常驻服务） |
 | 华为智慧屏（HarmonyOS） | 快捷操作栏 = 常用应用 + 最近打开 → 常用应用行置于首屏第一行并作为默认焦点；"最近打开"列入后续（见下） |
 | MIUI for TV 3.0 / 4.0 | 焦点涟漪动效、沉浸式背景、纵向导航、观看历史 → 焦点放大+抬升即时响应；纵向导航/观看历史不在本轮范围 |
 
@@ -91,7 +91,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 - **无边框焦点**：`FocusFrame` 不再 `dispatchDraw` 描边；自身只做缩放（`FocusFrame.wrap(c, child, scale)`，默认 1.10），按下 OK 0.97x 回弹；`Itv.focusScale()` 给自管焦点的行/磁贴/chip。父容器 `clipChildren=false`、货架内边距 10dp 容纳 1.10x 溢出；`translationZ` 让放大项绘制在兄弟之上。
 - **去冗余 "ITV" 字眼**：应用名 → 桌面 / 设置 / 商店 / 维护 / 升级 / 诊断 / 向导（Legacy 4 版同名 + " 4"）；页面标题 `商店`、`首启向导 · 步骤 n / 5`、"系统应用内生效"、"按 OK 进入桌面"；保留 OS 品牌名仅首启欢迎语 `欢迎使用 ITV OS` 与系统属性 `ro.itv.*`。
 - **推荐卡片不再空荡**：`CardPoster` 新布局 - 左上 52dp 真实应用图标、右上类别胶囊（系统/应用）、底部 18sp 粗体标题 + 12sp 一句说明（图标取值 `ri.loadIcon(pm)`，说明来自 `AppRepository.DESCRIPTIONS`）；无图标时退回 `apps` 线形图标占位（商店目录卡）。
-- **桌面三行一屏**：去掉"应用库"大横幅（与"应用"行重复且占 140dp），改为 时钟条 → **常用应用**（默认焦点）→ **推荐** → **应用**（末位"全部应用"入口，打开 `AppsActivity`）；1080p@240dpi + 5% 过扫描下总高约 585dp < 648dp 无需滚动。T3/T4 保持 4 列紧凑网格。
+- **桌面三行一屏**：去掉"应用库"大横幅（与"应用"行重复且占 140dp），改为 时钟条 → **常用应用**（默认焦点）→ **推荐** → **应用**（"全部应用"磁贴收在常用应用行末，首屏可见，打开 `AppsActivity`；"应用"行只列应用）；1080p@240dpi + 5% 过扫描下总高约 585dp < 648dp 无需滚动。T3/T4 保持 4 列紧凑网格。
 - **wifi-off 图标**：旧路径丢掉了外弧与中弧的右半段（只剩下左侧残段 + 斜线），重画为 Lucide `wifi-off` 几何（同心圆 r=15/10/5，中心 (12,20)，圆头 1.75 线宽，斜线 2,2→22,22），`gen_icons.py` 重新生成 `PathIcons`。
 - **对比度**：`tests/test_ui_contrast.py` 计算所有文本/底色组合（含焦点态 tonal `#223960` 上 `#C9C9D2` = 7.0:1、主文 10.6:1、卡片渐变最差 6.97:1），正文 ≥ 4.5:1、图形 ≥ 3:1。顺带修正 `StateView` 重试按钮（旧版焦点白底白字 1.0:1 → 现在深色字 + 5.9/18.0）。
 - **后续（调研到但本轮不做）**：最近打开行、继续观看/观看历史、竖向导航、应用文件夹、万能卡片、壁纸/屏保商店。
