@@ -23,7 +23,9 @@ public final class AppVisibility {
             "com.android.calculator", "com.android.calculator2", "com.android.calendar",
             "com.android.email", "com.android.browser", "com.android.camera", "com.android.camera2",
             "com.android.gallery", "com.android.gallery3d", "com.android.music", "com.android.soundrecorder",
-            "com.android.deskclock", "com.android.contacts", "com.android.dialer", "com.android.printspooler"
+            "com.android.deskclock", "com.android.contacts", "com.android.dialer", "com.android.printspooler",
+            "com.android.messaging", "com.android.quicksearchbox", "com.android.traceur",
+            "org.chromium.webview_shell"
     ));
 
     private AppVisibility() {
@@ -31,8 +33,10 @@ public final class AppVisibility {
 
     /** Visible on the Home app shelves (Settings itself lives in the top-bar gear and All Apps). */
     public static boolean isShelfApp(String pkg) {
+        // DocumentsUI is kept installed for SAF ACTION_OPEN_DOCUMENT (OTA/Store USB import), not a home icon.
         return pkg != null && !"org.itv.launcher".equals(pkg)
-                && !"org.itv.settings".equals(pkg) && isVisibleApp(pkg);
+                && !"org.itv.settings".equals(pkg) && !"com.android.documentsui".equals(pkg)
+                && isVisibleApp(pkg);
     }
 
     /** Visible in All Apps (Settings included; internal engineering modules excluded). */

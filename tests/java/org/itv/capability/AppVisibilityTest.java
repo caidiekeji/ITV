@@ -17,6 +17,13 @@ public class AppVisibilityTest {
             assertFalse("must be hidden from shelves: " + p, AppVisibility.isShelfApp(p));
             assertFalse("must be hidden from All Apps: " + p, AppVisibility.isVisibleApp(p));
         }
+        for (String p : new String[]{"com.android.messaging", "com.android.quicksearchbox",
+                "com.android.traceur", "org.chromium.webview_shell", "com.android.documentsui"}) {
+            assertFalse("phone/SAF tool must be hidden from home shelf: " + p, AppVisibility.isShelfApp(p));
+        }
+        assertFalse(AppVisibility.isVisibleApp("com.android.messaging"));
+        assertFalse(AppVisibility.isVisibleApp("com.android.traceur"));
+        assertTrue(AppVisibility.isManageableApp("com.android.documentsui"));
     }
 
     @Test

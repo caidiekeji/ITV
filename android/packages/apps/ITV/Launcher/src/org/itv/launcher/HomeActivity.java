@@ -162,7 +162,8 @@ public final class HomeActivity extends Activity {
         home.setOrientation(LinearLayout.VERTICAL);
         Itv.allowOverflow(home);
         // 5% overscan already supplies 96px side margins; +12dp keeps >=53dp safe zone at 0% overscan too.
-        home.setPadding(Itv.dp(this, 12), Itv.dp(this, 8), Itv.dp(this, 12), Itv.dp(this, 8));
+        // Leave room for first-card focus scale so its left edge never clips against the panel.
+        home.setPadding(Itv.dp(this, 28), Itv.dp(this, 8), Itv.dp(this, 28), Itv.dp(this, 8));
 
         home.addView(buildClockBar());
 

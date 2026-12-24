@@ -592,6 +592,10 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         result["home_focus"] = focused
         ok_focus = any(t.split(":", 1)[-1] in HOME_FOCUS_TEXTS for t in focused)
         check("home_default_focus", ok_focus, "focused: %s" % focused)
+        home_xml = ui_dump(emu)
+        bloat_seen = [b for b in ("Messaging", "Search", "System Trace", "Files")
+                      if xml_has_text(home_xml, b, exact=True)]
+        check("home_shelf_excludes_phone_bloat", not bloat_seen, "phone_bloat_on_shelf=%s" % bloat_seen)
         record_shot("real-01-home.png", "org.itv.launcher")
         emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_DPAD_DOWN"], timeout=20)
         time.sleep(1.2)

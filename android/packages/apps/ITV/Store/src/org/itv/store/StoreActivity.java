@@ -189,8 +189,10 @@ public final class StoreActivity extends Activity {
             return;
         }
 
-        int featured = Math.min(6, visible.size());
-        col.addView(featuredRow("精选", visible.subList(0, featured)));
+        // Only show a curated shelf once catalog spans multiple rows; otherwise it repeats category rows verbatim.
+        if (visible.size() > 4) {
+            col.addView(featuredRow("精选", visible.subList(0, Math.min(6, visible.size()))));
+        }
         if (visible.size() > 6) {
             int essEnd = Math.min(12, visible.size());
             col.addView(featuredRow("必备", visible.subList(6, essEnd)));
