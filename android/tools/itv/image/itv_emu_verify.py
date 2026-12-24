@@ -388,24 +388,37 @@ def tap_text(emu, text, exact=True):
     if not centers:
         return False
     x, y = centers[0]
-    # Use a realistic 160ms press (input tap emits eventTime==downTime, which TV views treat as
-    # focus-only without completing performClick on API 28 emulator).
+    # Let the uiautomator accessibility session teardown finish before injecting motion so
+    # window focus does not flip mid-gesture on API 28.
+    time.sleep(1.0)
     emu.adb_sh(["shell", "input", "swipe", str(x), str(y), str(x), str(y), "160"], timeout=30)
     time.sleep(1.5)
     return True
 
 
-def tap_until_xml(emu, tap_label, expect_text, exact_tap=True, exact_expect=True, attempts=3, timeout=18):
+def tap_until_xml(emu, tap_label, expect_text, exact_tap=True, exact_expect=True, attempts=4, timeout=10,
+                  allow_ok_key=True):
+    """Click a TV row by label until expected UI text appears.
+
+    First try is a real 160ms touch (which reliably focuses the row). On retries, follow with
+    a DPAD_CENTER keyevent (TV remote OK) on the now-focused row, matching real TV interaction.
+    """
     ok = False
     xml = ""
-    for _ in range(attempts):
+    for i in range(attempts):
         tapped = tap_text(emu, tap_label, exact=exact_tap)
         ok = ok or tapped
         if expect_text is None:
             return tapped, ""
-        hit, xml = wait_xml_text(emu, expect_text, exact=exact_expect, timeout=timeout if tapped else 2)
+        hit, xml = wait_xml_text(emu, expect_text, exact=exact_expect, timeout=timeout if tapped else 3)
         if hit:
             return True, xml
+        if i >= 0 and allow_ok_key and tapped and i < attempts - 1:
+            emu.adb_sh(["shell", "input", "keyevent", "23"], timeout=30)
+            time.sleep(1.2)
+            hit, xml = wait_xml_text(emu, expect_text, exact=exact_expect, timeout=timeout)
+            if hit:
+                return True, xml
     return ok, xml
 
 
@@ -654,12 +667,25 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
             rbi = emu.adb_sh(["shell", "settings", "get", "global", "itv_g_itv_rollback_index"])[1].strip()
             check("ota_real_install_and_rollback_index_persisted", installed_ui and rbi == "3",
                   "ui=%s itv_g_itv_rollback_index=%s" % (installed_ui, rbi))
-        ok_log_btn = tap_text(emu, "导出升级日志", exact=False)
-        time.sleep(4)
+        ok_log_btn, log_ui_xml = tap_until_xml(emu, "导出升级日志", "itv-ota-log.txt", exact_tap=False,
+                                               exact_expect=False, attempts=4, timeout=10)
         ota_log_local = out / "pulled-ota-log.txt"
-        emu.adb_sh(["pull", "/sdcard/Android/data/org.itv.ota/files/ota/itv-ota-log.txt", str(ota_log_local)], timeout=60)
-        log_txt = ota_log_local.read_text(errors="ignore") if ota_log_local.exists() else ""
-        check("ota_log_export_real_file", ok_log_btn and ("VERIFY_OK" in log_txt or "INSTALL_OK" in log_txt), log_txt[-200:])
+        log_txt = ""
+        pull_out = ""
+        for _ in range(5):
+            pull_rc, pull_out = emu.adb_sh(["pull", "/sdcard/Android/data/org.itv.ota/files/ota/itv-ota-log.txt",
+                                            str(ota_log_local)], timeout=60)
+            log_txt = ota_log_local.read_text(errors="ignore") if ota_log_local.exists() else ""
+            if log_txt:
+                break
+            time.sleep(2)
+        log_ok = ok_log_btn and ("VERIFY_OK" in log_txt or "INSTALL_OK" in log_txt)
+        check("ota_log_export_real_file", log_ok,
+              log_txt[-160:] if log_ok else "tap=%s pull_rc=%s pull=%s remote_ls=%s" % (
+                  ok_log_btn, pull_rc, pull_out.strip()[:80],
+                  emu.adb_sh(["shell", "ls", "-l", "/sdcard/Android/data/org.itv.ota/files/ota"], timeout=30)[1].strip()))
+        if not log_ok:
+            (out / "screenshots" / "ota_export_debug.xml").write_text(log_ui_xml, encoding="utf-8")
 
         # ---- Store: verified catalog non-empty, real silent install of NextPlayer, Home refresh ----
         emu.adb_sh(["shell", "am", "start", "-n", "org.itv.store/.StoreActivity"], timeout=30)
