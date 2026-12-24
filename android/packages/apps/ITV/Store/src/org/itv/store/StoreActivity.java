@@ -138,6 +138,8 @@ public final class StoreActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Itv.COLOR_BG);
         LinearLayout col = SettingRow.container(this);
+        col.setClipChildren(false);
+        sv.setClipChildren(false);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -174,8 +176,14 @@ public final class StoreActivity extends Activity {
             hlp.topMargin = Itv.dp(this, 10);
             hlp.bottomMargin = Itv.dp(this, 24);
             col.addView(hint, hlp);
-            addImportRow(col);
+            final SettingRow importRow = addImportRow(col);
             state.showReady(sv);
+            importRow.post(new Runnable() {
+                @Override
+                public void run() {
+                    importRow.requestFocus();
+                }
+            });
             return;
         }
 
@@ -221,7 +229,7 @@ public final class StoreActivity extends Activity {
         }
     }
 
-    private void addImportRow(LinearLayout col) {
+    private SettingRow addImportRow(LinearLayout col) {
         SettingRow row = new SettingRow(this, "从 U 盘导入目录", "选择目录包 zip（含 catalog.json + catalog.sig）");
         row.fullWidth();
         row.setValue("");
@@ -239,6 +247,7 @@ public final class StoreActivity extends Activity {
             }
         });
         SettingRow.addSpaced(col, row, 10);
+        return row;
     }
 
     private RowList featuredRow(String title, List<StoreCatalog.App> apps) {
@@ -275,6 +284,8 @@ public final class StoreActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Itv.COLOR_BG);
         LinearLayout col = SettingRow.container(this);
+        col.setClipChildren(false);
+        sv.setClipChildren(false);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));

@@ -248,6 +248,20 @@ class ProfilesTest(unittest.TestCase):
         self.assertTrue(p["device_mk"].endswith("itv_s905x4.mk"))
 
 
+class HomeFocusParseTest(unittest.TestCase):
+    def test_focused_node_text_from_child_and_none(self):
+        xml = ('<?xml version="1.0"?><hierarchy rotation="0">'
+               '<node class="android.widget.LinearLayout" focused="true" text="">'
+               '<node class="android.widget.TextView" text="升级" focused="false"/></node>'
+               '<node class="android.widget.TextView" text="商店" focused="false"/></hierarchy>')
+        self.assertEqual(["LinearLayout:升级"], itv_emu_verify.parse_focus_texts(xml))
+        self.assertEqual([], itv_emu_verify.parse_focus_texts(
+            '<hierarchy><node class="android.view.View" focused="false"/></hierarchy>'))
+        self.assertEqual([], itv_emu_verify.parse_focus_texts(""))
+        self.assertEqual(["TextView:全部应用"], itv_emu_verify.parse_focus_texts(
+            '<hierarchy><node class="android.widget.TextView" text="全部应用" focused="true"/></hierarchy>'))
+
+
 class EmuVerifyHelpersTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="itv_emu_helpers_"))

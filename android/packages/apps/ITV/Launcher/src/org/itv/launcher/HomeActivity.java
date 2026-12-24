@@ -177,6 +177,16 @@ public final class HomeActivity extends Activity {
                     defaultFocus = tile;
                 }
             }
+            // "全部应用" closes the 常用应用 shelf: visible on the first screen (7 x 128dp < 1104dp)
+            AppIconView all = new AppIconView(this, "全部应用", "apps", Itv.COLOR_OVERLAY);
+            all.setClickable(true);
+            all.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, AppsActivity.class));
+                }
+            });
+            frequent.addItem(all, TILE_W_DP, -1, TILE_GAP_DP);
             addRow(frequent, 10);
 
             RowList posters = new RowList(this, "推荐");
@@ -200,15 +210,6 @@ public final class HomeActivity extends Activity {
             for (AppRepository.Entry e : apps) {
                 appRow.addItem(appTile(e), TILE_W_DP, -1, TILE_GAP_DP);
             }
-            AppIconView all = new AppIconView(this, "全部应用", "apps", Itv.COLOR_OVERLAY);
-            all.setClickable(true);
-            all.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this, AppsActivity.class));
-                }
-            });
-            appRow.addItem(all, TILE_W_DP, -1, TILE_GAP_DP);
             addRow(appRow, 4);
         } else {
             // T3/T4 compact: 4-column grid of 80dp icons (no shelves).
@@ -389,31 +390,59 @@ public final class HomeActivity extends Activity {
         }
     }
 
+    /** True when v is part of the current home content (not the decor / a stale removed view). */
+    private boolean isInHome(View v) {
+        if (home == null || v == null) {
+            return false;
+        }
+        View p = v;
+        while (p != null) {
+            if (p == home) {
+                return true;
+            }
+            android.view.ViewParent parent = p.getParent();
+            p = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
     private void focusDefault() {
         View cur = getCurrentFocus();
-        if (cur != null && cur.isAttachedToWindow()) {
+        // Only a focus inside the current home counts: right after showReady() the window may still
+        // report the decor (or the removed loading view) as focused, which used to swallow the
+        // very first default-focus request and left the cold-boot home with no visible focus.
+        if (isInHome(cur) && cur.isAttachedToWindow()) {
             focusedPkg = cur.getTag() instanceof String ? (String) cur.getTag() : null;
             return;
         }
+        View target = null;
         if (pendingFocusPkg != null && home != null) {
-            View v = home.findViewWithTag(pendingFocusPkg);
+            target = home.findViewWithTag(pendingFocusPkg);
             pendingFocusPkg = null;
-            if (v != null && v.isAttachedToWindow()) {
-                v.requestFocus();
-                return;
-            }
         }
-        if (focusedPkg != null && home != null) {
-            View v = home.findViewWithTag(focusedPkg);
-            if (v != null && v.isAttachedToWindow()) {
-                v.requestFocus();
-                return;
-            }
+        if (target == null && focusedPkg != null && home != null) {
+            target = home.findViewWithTag(focusedPkg);
         }
-        if (defaultFocus != null && defaultFocus.isAttachedToWindow()) {
-            defaultFocus.requestFocus();
-        } else if (home != null) {
-            home.requestFocus();
+        if (target == null) {
+            target = defaultFocus;
+        }
+        if (target == null) {
+            if (home != null) {
+                home.requestFocus();
+            }
+            return;
+        }
+        if (!target.requestFocus()) {
+            // The shelf may not be measured yet in the same frame: retry once after the next layout.
+            final View retry = target;
+            retry.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isInHome(getCurrentFocus())) {
+                        retry.requestFocus();
+                    }
+                }
+            });
         }
     }
 

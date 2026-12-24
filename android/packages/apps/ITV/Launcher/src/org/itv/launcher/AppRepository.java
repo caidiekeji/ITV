@@ -65,6 +65,9 @@ final class AppRepository {
         DESCRIPTIONS.put("org.itv.setup", "5 步完成首启配置");
     }
 
+    /** Foreground time below this per bucket is treated as boot noise, not usage. */
+    private static final long USAGE_NOISE_MS = 60L * 1000L;
+
     private AppRepository() {
     }
 
@@ -145,8 +148,10 @@ final class AppRepository {
 
     /**
      * 常用应用 ranking. Score (ms-equivalent): launcher launches * 10 min + system foreground time
-     * over the last 14 days. Ties (including a fresh device where everything is 0) resolve by
-     * curated ITV rank, then by label — deterministic, never random.
+     * over the last 14 days, where foreground time only counts once an app passed 60 s in a
+     * bucket — every boot accumulates a few seconds on com.android.settings (FallbackHome runs
+     * before the HOME activity resolves), and a few ms in AOSP Settings must not push a curated
+     * ITV service out of the shelf. Ties (fresh device) resolve by curated ITV rank, then label.
      */
     @SuppressWarnings("deprecation")
     static List<Entry> frequent(Context ctx, List<Entry> all, int limit) {
@@ -167,7 +172,7 @@ final class AppRepository {
             if (stats != null) {
                 for (UsageStats u : stats) {
                     long fg = u.getTotalTimeInForeground();
-                    if (fg > 0) {
+                    if (fg >= USAGE_NOISE_MS) {
                         Long old = score.get(u.getPackageName());
                         if (old != null) {
                             score.put(u.getPackageName(), Long.valueOf(old.longValue() + fg));

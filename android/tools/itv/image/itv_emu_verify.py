@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as etree
 import zlib
 from pathlib import Path
 
@@ -34,6 +35,7 @@ SELINUX_LABEL = "u:object_r:system_file:s0"
 SELINUX_PROBE = ["/system/priv-app/ITV*", "/system/media/bootanimation.zip", "/system/etc/init/init.itv.rc",
                  "/system/etc/permissions/privapp-permissions-itv.xml", "/system/usr/keylayout/*.kl",
                  "/system/build.prop"]
+HOME_FOCUS_TEXTS = {"升级", "商店", "设置", "维护", "诊断", "向导", "全部应用"}
 SHOTS = [
     # (action, activity to expect, screenshot name, settle seconds)
     ("home", "org.itv.launcher", "real-01-home.png", 3),
@@ -45,6 +47,34 @@ SHOTS = [
     ("am:org.itv.maintainer/org.itv.maintainer.MainActivity", "org.itv.maintainer", "real-07-maintainer.png", 2.5),
     ("am:org.itv.setup/org.itv.setup.SetupActivity", "org.itv.setup", "real-08-setup.png", 2.5),
 ]
+
+
+def parse_focus_texts(xml):
+    """Texts of the nodes the accessibility tree reports as focused ("Class:text"); unit-testable."""
+    if not xml or "<" not in xml:
+        return []
+    try:
+        root = etree.fromstring(xml[xml.index("<"):])
+    except Exception:
+        return []
+    out = []
+    for e in root.iter("node"):
+        if e.attrib.get("focused") != "true":
+            continue
+        text = e.attrib.get("text") or ""
+        if not text:
+            for d in e.iter("node"):
+                if d.attrib.get("text"):
+                    text = d.attrib["text"]
+                    break
+        out.append("%s:%s" % (e.attrib.get("class", "").split(".")[-1], text))
+    return out
+
+
+def ui_focus_texts(emu):
+    emu.adb_sh(["shell", "uiautomator", "dump", "/sdcard/itv_focus.xml"], timeout=60)
+    rc, xml = emu.adb_sh(["shell", "cat", "/sdcard/itv_focus.xml"], timeout=30)
+    return parse_focus_texts(xml)
 
 
 class EmuError(Exception):
@@ -410,6 +440,15 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         # 8) launcher process alive
         rc, pid = emu.adb_sh(["shell", "pidof", "org.itv.launcher"], timeout=15)
         check("launcher_process_alive", bool(pid.strip()), "pid=%s" % pid.strip())
+
+        # 8b) the home screen opens with a visible focused item (cold-start default focus).
+        # The first CI run of the scale-based focus shipped a home where nothing was focused until
+        # the first key press; the screenshot alone looked fine, so assert the focused node.
+        focused = ui_focus_texts(emu)
+        result["home_focus"] = focused
+        ok_focus = any(t.split(":", 1)[-1] in HOME_FOCUS_TEXTS for t in focused)
+        check("home_default_focus", ok_focus,
+              "focused: %s" % (focused if focused else "none"))
 
         # 9) real screenshots from the booted image: right app in front, and not a blank frame
         shots_dir = out / "screenshots"

@@ -294,10 +294,10 @@ def add(sid, label, body, note=""):
 # 1-3. Home (T1/T2): clock bar + 常用应用 + 推荐 + 应用 (three shelves, one screen, no banner)
 def home_body(focus_freq_idx=None, focus_poster_idx=None, focus_app_idx=None, focus_chip=False):
     freq = "".join(tile_html(a[0], a[2], focused=(i == focus_freq_idx)) for i, a in enumerate(APPS))
+    freq += tile_html("全部应用", None, focused=False)
     posters_html = "".join(poster(a[0], DESC[a[2]], "系统", tile_color(a[2]), a[2], focused=(i == focus_poster_idx))
                            for i, a in enumerate(APPS[:5]))
     apps_html = "".join(app_item(a[0], a[2], focused=(i == focus_app_idx)) for i, a in enumerate(APPS))
-    apps_html += tile_html("全部应用", None, focused=False)
     return """
 <div class="safe"><div class="home">
   %s
