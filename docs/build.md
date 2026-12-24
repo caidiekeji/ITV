@@ -20,6 +20,10 @@
 5. `zipalign` → `apksigner sign --v1-signing-enabled true --v2-signing-enabled true`。
 6. 输出 `out/apk/<ID>.apk` 与 `out/apk/index.json`（id/package/version/minSdk/targetSdk/size/sha256/signerSha256）。
 
+**可复现构建**：组装阶段用固定条目时间戳（1980-01-01 00:00）与 STORED 方式重写 APK zip（随后 zipalign + 签名），
+`v4` idsig 关闭；因此同一 commit + 同一工具链在任意时区/主机产出的 APK 字节一致（已在本地两次构建与 GitHub Actions
+之间对比 sha256 验证）。代价是 dex 不压缩，11 个 APK 合计约 0.85MB（T1 预算 20MB / T4 12MB）。
+
 配置在 `android/build/apps.json`（versionCode 50000 / versionName 5.0.0 / targetSdk 28 / 签名
 `keys/itv_testkey.jks`，alias `itv`，密码 `android`）。`gen_icons.py` 生成 55 个 PNG 图标。
 

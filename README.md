@@ -8,7 +8,7 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 
 | 项 | 状态 |
 |----|------|
-| 11 个 APK（7 主应用 + 4 Legacy Kit） | ✅ 真实编译、签名(v1+v2)、zipalign，产物见 CI artifacts |
+| 11 个 APK（7 主应用 + 4 Legacy Kit） | ✅ 真实编译、签名(v1+v2)、zipalign；字节级可复现（本地 = CI 的 sha256 一致）；产物见 CI artifacts |
 | Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 33 项全过，行覆盖 92.7%（阈值 70%） |
 | Python 主机工具单测 | ✅ probe/route/repack/ota/store/gates/bringup/packaging/flash 等，合成夹具 |
 | 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；条目全部 `verified:false`（未校验不上架） |

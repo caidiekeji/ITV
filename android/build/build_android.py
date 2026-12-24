@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import subprocess
+import zipfile
 import sys
 import tempfile
 from pathlib import Path
@@ -102,11 +103,27 @@ def collect_assets_dirs(app_module, shared_modules):
     return dirs
 
 
+# Fixed timestamp for every archive entry: same commit + same toolchain -> byte-identical APKs.
+# aapt2 honours SOURCE_DATE_EPOCH natively; jar takes entry times from file mtimes, so we pin both.
+FIXED_EPOCH = 1704067200  # 2024-01-01T00:00:00Z
+
+
+def pin_mtimes(path, epoch=FIXED_EPOCH):
+    """Set mtime of a file or every file under a directory to a fixed epoch."""
+    p = Path(path)
+    targets = [p] if p.is_file() else [f for f in p.rglob("*") if f.is_file()]
+    for f in targets:
+        os.utime(str(f), (epoch, epoch))
+
+
 def build_app(app, cfg, sdk_tools, out_dir, keep_temp=False):
     bt, android_jar = sdk_tools
     jdk_bin = find_jdk()
     tool_env = dict(os.environ)
     tool_env["PATH"] = str(jdk_bin) + os.pathsep + tool_env.get("PATH", "")
+    tool_env["SOURCE_DATE_EPOCH"] = str(FIXED_EPOCH)
+    tool_env["ITV_FIXED_MTIME"] = str(FIXED_EPOCH)
+    tool_env["TZ"] = "UTC"  # zip timestamps are local-time fields; pin TZ so hosts in any zone match
 
     app_id = app["id"]
     module = APPS_ROOT / app["module"]
@@ -180,7 +197,8 @@ def build_app(app, cfg, sdk_tools, out_dir, keep_temp=False):
                 "-classpath", str(android_jar), "-d", str(classes), "@" + str(argfile),
             ], env=tool_env)
 
-            # 4. d8
+            # 4. d8 (pin class-file mtimes first so the jar entries are reproducible)
+            pin_mtimes(classes)
             classes_jar = work / "classes.jar"
             run([str(jdk_bin / "jar"), "cf", str(classes_jar), "-C", str(classes), "."], env=tool_env)
             dex_out = work / "dex"
@@ -195,11 +213,21 @@ def build_app(app, cfg, sdk_tools, out_dir, keep_temp=False):
         else:
             dex_files = []
 
-        # 5. assemble unsigned apk
+        # 5. assemble unsigned apk: aapt2 output + dex, rewritten with fixed entry timestamps and
+        # STORED compression. aapt2's own zip timestamps are local-time dependent and deflate output
+        # can vary across zlib builds, so rewriting here is what makes an APK byte-identical on any host.
         unsigned = work / "unsigned.apk"
-        shutil.copyfile(res_apk, unsigned)
-        for dex in dex_files:
-            run([str(jdk_bin / "jar"), "uf", str(unsigned), "-C", str(dex.parent), dex.name], env=tool_env)
+        with zipfile.ZipFile(res_apk) as zin, zipfile.ZipFile(unsigned, "w", zipfile.ZIP_STORED) as zout:
+            for info in zin.infolist():
+                zi = zipfile.ZipInfo(info.filename, (1980, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_STORED
+                zi.external_attr = 0o644 << 16
+                zout.writestr(zi, zin.read(info.filename))
+            for dex in dex_files:
+                zi = zipfile.ZipInfo(dex.name, (1980, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_STORED
+                zi.external_attr = 0o644 << 16
+                zout.writestr(zi, dex.read_bytes())
 
         # 6. zipalign
         aligned = work / "aligned.apk"
@@ -216,6 +244,7 @@ def build_app(app, cfg, sdk_tools, out_dir, keep_temp=False):
             "--ks", str(keystore), "--ks-pass", "pass:" + ks_pass,
             "--key-pass", "pass:" + ks_pass, "--ks-key-alias", key_alias,
             "--v1-signing-enabled", "true", "--v2-signing-enabled", "true", "--v3-signing-enabled", "false",
+            "--v4-signing-enabled", "false",
             "--out", str(final_apk), str(aligned),
         ], env=tool_env)
         verify = run([str(bt / "apksigner"), "verify", "--verbose", "--print-certs", str(final_apk)], env=tool_env)
