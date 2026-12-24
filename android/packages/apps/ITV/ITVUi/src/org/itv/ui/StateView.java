@@ -43,6 +43,11 @@ public final class StateView extends FrameLayout {
 
     public void showEmpty(String label, String hint) {
         LinearLayout c = ensureCenter();
+        IconView icon = PathIcons.view(getContext(), "inbox", 40, Itv.COLOR_TEXT2);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ilp.bottomMargin = Itv.dp(getContext(), 14);
+        c.addView(icon, ilp);
         TextView t = Itv.text(getContext(), label == null ? "暂无内容" : label, Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         c.addView(t);
         TextView h = Itv.text(getContext(), hint == null ? "" : hint, Itv.SP_BODY, Itv.COLOR_TEXT2, false);
@@ -54,6 +59,11 @@ public final class StateView extends FrameLayout {
 
     public void showError(String message, String retryLabel, View.OnClickListener retry) {
         LinearLayout c = ensureCenter();
+        IconView icon = PathIcons.view(getContext(), "alert", 36, Itv.COLOR_ERROR);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ilp.bottomMargin = Itv.dp(getContext(), 12);
+        c.addView(icon, ilp);
         TextView t = Itv.text(getContext(), message == null ? "出错了" : message, Itv.SP_SUBTITLE, Itv.COLOR_ERROR, true);
         t.setGravity(Gravity.CENTER);
         c.addView(t);

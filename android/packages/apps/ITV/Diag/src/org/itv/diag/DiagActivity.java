@@ -124,7 +124,8 @@ public final class DiagActivity extends Activity {
             return;
         }
 
-        col.addView(Itv.text(this, "诊断", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        col.addView(Itv.titleRow(this, "pulse", "诊断"));
+        SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
         addRow("设备", p.socVendor() + " · " + p.socModel() + " · Android " + p.androidRelease()
                 + " (API " + p.api() + ")", "Tier T" + TierCalculator.tier(p) + " · 内核 " + p.kernel(), null);
         addRow("解码能力", "h264=" + p.decoder("h264") + " hevc=" + p.decoder("hevc")
@@ -135,14 +136,14 @@ public final class DiagActivity extends Activity {
                 p50 < 0 ? "采样中…" : (p50 + " ms / " + p95 + " ms"), null);
         addRow("最近导出", "脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位", exportLine, null);
 
-        SettingRow export = addRow("导出诊断包", "zip 目标 ≤3 秒：probe + 日志 + 性能", "", new View.OnClickListener() {
+        SettingRow export = addRow("download", "导出诊断包", "zip 目标 ≤3 秒：probe + 日志 + 性能", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 doExport();
             }
         });
         export.requestFocus();
-        addRow("查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", "", new View.OnClickListener() {
+        addRow("inbox", "查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showingJson = true;
@@ -161,7 +162,11 @@ public final class DiagActivity extends Activity {
     }
 
     private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, title, subtitle);
+        return addRow(null, title, subtitle, value, click);
+    }
+
+    private SettingRow addRow(String icon, String title, String subtitle, String value, View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, icon, title, subtitle);
         row.fullWidth();
         row.setValue(value);
         if (click != null) {

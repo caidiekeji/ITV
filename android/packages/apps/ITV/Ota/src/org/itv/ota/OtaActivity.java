@@ -70,7 +70,11 @@ public final class OtaActivity extends Activity {
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        col.addView(Itv.text(this, "系统升级", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        LinearLayout title = Itv.titleRow(this, "upgrade", "系统升级");
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = Itv.dp(this, 10);
+        col.addView(title, tlp);
         SettingRow.addSpaced(col, Itv.text(this, "校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。",
                 Itv.SP_BODY, Itv.COLOR_TEXT2, false), 14);
 
@@ -82,7 +86,7 @@ public final class OtaActivity extends Activity {
             SettingRow.addSpaced(col, info("最近结果", lastResult), 8);
         }
 
-        final SettingRow pick = new SettingRow(this, "选择升级包", "选择 itv_ota_*.zip（由 itv_ota_pack.py 签名生成）");
+        final SettingRow pick = new SettingRow(this, "download", "选择升级包", "选择 itv_ota_*.zip（由 itv_ota_pack.py 签名生成）");
         pick.fullWidth();
         pick.setValue("按 OK 选择");
         pick.setOnClickListener(new View.OnClickListener() {
@@ -96,7 +100,7 @@ public final class OtaActivity extends Activity {
         });
         SettingRow.addSpaced(col, pick, 12);
 
-        SettingRow export = new SettingRow(this, "导出升级日志", "记录每次校验的时间与结果码");
+        SettingRow export = new SettingRow(this, "inbox", "导出升级日志", "记录每次校验的时间与结果码");
         export.fullWidth();
         export.setValue(OtaLog.file(this).getAbsolutePath());
         export.setOnClickListener(new View.OnClickListener() {

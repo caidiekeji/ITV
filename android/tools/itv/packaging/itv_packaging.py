@@ -6,6 +6,7 @@ Runs the gates, builds a signed app-suite OTA, and writes out/release/<version>/
   itv-<ver>-ota.zip       signed OTA package (kind=app) covering the same APKs
   catalog_bundle.zip      store catalog (if out/store/catalog_bundle.zip exists)
   BRICK_RECOVERY.md       brick recovery guide (copied from docs)
+  itv-<ver>-bootanimation.zip  boot animation (<=2s, STORED, 1920x1080@30fps) for device.mk
   RELEASE_NOTES.md        generated from gate results + git commit
   manifest.json           component list with sha256 + honest verification status
   SHA256SUMS.txt          checksums of every file in the directory
@@ -145,6 +146,14 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
     if brick.is_file():
         shutil.copyfile(brick, rel_dir / "BRICK_RECOVERY.md")
 
+    bootanim = ROOT / "android" / "device" / "itv" / "common" / "bootanimation" / "bootanimation.zip"
+    bootanim_info = None
+    if bootanim.is_file():
+        dst = rel_dir / ("itv-%s-bootanimation.zip" % version)
+        shutil.copyfile(bootanim, dst)
+        bootanim_info = {"file": dst.name, "sha256": sha256_file(dst), "size": dst.stat().st_size}
+        components.append({"name": dst.name, "sha256": bootanim_info["sha256"], "size": bootanim_info["size"]})
+
     manifest = {
         "name": "ITV OS",
         "version": version,
@@ -160,6 +169,7 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
         "device_test": {"tested": False, "reason": "CI 无真机；刷机、断电、实机性能均未在本仓库验证"},
         "store": {"verified_apps": verified, "total_entries": len(catalog.get("apps", [])),
                   "note": "种子条目均为 pending verification，未校验不上架"},
+        "bootanim": bootanim_info or {"file": None, "note": "bootanimation.zip not found; regenerate with android/build/gen_bootanim.py"},
         "repack": {"tested_on": "synthetic ext4 fixture only",
                    "note": "itv-repack 用合成 ext4 镜像做冒烟测试；未在真实原厂固件上统计成功率"},
     }
@@ -169,7 +179,8 @@ def package(version, version_code, rollback_index, patch_date, out_root=None, no
     notes_md = ["# ITV OS %s" % version, "",
                 "- git commit: `%s`" % manifest["git_commit"],
                 "- gates: " + ", ".join("%s=%s" % (k, "pass" if v.get("ok") else "FAIL") for k, v in gate_results.items()),
-                "- APK: %d 个（主套件 7 + Legacy Kit 4）" % len(apks), ""]
+                "- APK: %d 个（主套件 7 + Legacy Kit 4）" % len(apks),
+                "- 开机动画：%s" % ("bootanimation.zip（54 帧 @30fps = 1.80s，STORED）" if bootanim_info else "未生成"), ""]
     if notes:
         notes_md += [notes, ""]
     notes_md += ["## 验证边界（如实声明）", "",

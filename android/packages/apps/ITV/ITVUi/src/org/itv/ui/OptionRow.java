@@ -8,6 +8,7 @@ import android.widget.TextView;
 /** Single option row with a check mark; used for mode lists, overscan steps, codecs. */
 public final class OptionRow extends LinearLayout {
     private final TextView check;
+    private final IconView checkIcon;
 
     public OptionRow(Context c, String titleText, boolean selected) {
         super(c);
@@ -21,8 +22,15 @@ public final class OptionRow extends LinearLayout {
         TextView title = Itv.text(c, titleText, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, false);
         addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        check = Itv.text(c, selected ? "● 已选择" : "", Itv.SP_BODY, Itv.COLOR_ACCENT, true);
-        addView(check);
+        checkIcon = PathIcons.view(c, "check", 18, Itv.COLOR_ACCENT);
+        addView(checkIcon);
+
+        check = Itv.text(c, "", Itv.SP_BODY, Itv.COLOR_ACCENT, true);
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        chlp.leftMargin = Itv.dp(c, 6);
+        addView(check, chlp);
+        applySelected(selected);
 
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
@@ -33,7 +41,12 @@ public final class OptionRow extends LinearLayout {
         });
     }
 
+    private void applySelected(boolean selected) {
+        check.setText(selected ? "已选择" : "");
+        checkIcon.setVisibility(selected ? VISIBLE : INVISIBLE);
+    }
+
     public void setSelectedState(boolean selected) {
-        check.setText(selected ? "● 已选择" : "");
+        applySelected(selected);
     }
 }

@@ -15,7 +15,8 @@
         "Capability"
       ],
       "iconColor": "#3D8BFF",
-      "builtin": true
+      "builtin": true,
+      "icon": "launcher"
     },
     {
       "id": "ITVSettings",
@@ -27,7 +28,8 @@
         "Capability"
       ],
       "iconColor": "#1F1F27",
-      "builtin": true
+      "builtin": true,
+      "icon": "settings"
     },
     {
       "id": "ITVStore",
@@ -53,7 +55,8 @@
           "from": "keys/itv_store_public.pem",
           "as": "store_public.pem"
         }
-      ]
+      ],
+      "icon": "store"
     },
     {
       "id": "ITVMaintainer",
@@ -65,7 +68,8 @@
         "Capability"
       ],
       "iconColor": "#D97706",
-      "builtin": true
+      "builtin": true,
+      "icon": "maintainer"
     },
     {
       "id": "ITVOta",
@@ -83,7 +87,8 @@
           "from": "keys/itv_ota_public.pem",
           "as": "ota_public.pem"
         }
-      ]
+      ],
+      "icon": "ota"
     },
     {
       "id": "ITVDiag",
@@ -95,7 +100,8 @@
         "Capability"
       ],
       "iconColor": "#475569",
-      "builtin": true
+      "builtin": true,
+      "icon": "diag"
     },
     {
       "id": "ITVSetup",
@@ -107,7 +113,8 @@
         "Capability"
       ],
       "iconColor": "#0EA5E9",
-      "builtin": true
+      "builtin": true,
+      "icon": "setup"
     },
     {
       "id": "ITVLauncher4",
@@ -118,7 +125,8 @@
         "LegacyCommon"
       ],
       "iconColor": "#3D8BFF",
-      "builtin": true
+      "builtin": true,
+      "icon": "launcher"
     },
     {
       "id": "ITVStoreLegacy",
@@ -143,7 +151,8 @@
           "from": "keys/itv_store_public.pem",
           "as": "store_public.pem"
         }
-      ]
+      ],
+      "icon": "store"
     },
     {
       "id": "ITVMaintainerLegacy",
@@ -154,7 +163,8 @@
         "LegacyCommon"
       ],
       "iconColor": "#D97706",
-      "builtin": true
+      "builtin": true,
+      "icon": "maintainer"
     },
     {
       "id": "ITVDiagLegacy",
@@ -165,7 +175,8 @@
         "LegacyCommon"
       ],
       "iconColor": "#475569",
-      "builtin": true
+      "builtin": true,
+      "icon": "diag"
     }
   ]
 }

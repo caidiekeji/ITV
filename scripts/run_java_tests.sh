@@ -55,6 +55,7 @@ SRC_LIST="$OUT/sources.txt"
   find "$ITV/Capability/src/org/itv/capability" -maxdepth 1 -name '*.java'
   echo "$ITV/Ota/src/org/itv/ota/OtaRules.java"
   echo "$ITV/Store/src/org/itv/store/StoreCrypto.java"
+  echo "$ITV/ITVUi/src/org/itv/ui/SvgPathParser.java"
   find "$ROOT/tests/java" -name '*.java'
 } > "$SRC_LIST"
 "$JAVAC" -encoding UTF-8 --release 8 -Xlint:-options -cp "$TOOLING/junit-4.13.2.jar:$TOOLING/hamcrest-core-1.3.jar" -d "$CLASSES" @"$SRC_LIST"
@@ -70,7 +71,8 @@ set +e
   org.junit.runner.JUnitCore \
   org.itv.capability.CapabilityCoreTest \
   org.itv.ota.OtaRulesTest \
-  org.itv.store.StoreCryptoTest
+  org.itv.store.StoreCryptoTest \
+  org.itv.ui.SvgPathParserTest
 TEST_RC=$?
 set -e
 if [ "$TEST_RC" != "0" ]; then

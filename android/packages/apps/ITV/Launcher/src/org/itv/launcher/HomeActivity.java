@@ -26,8 +26,10 @@ import org.itv.ui.AppIconView;
 import org.itv.ui.CardBanner;
 import org.itv.ui.CardPoster;
 import org.itv.ui.FocusFrame;
+import org.itv.ui.IconView;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
+import org.itv.ui.PathIcons;
 import org.itv.ui.RowList;
 import org.itv.ui.StateView;
 
@@ -54,6 +56,7 @@ public final class HomeActivity extends Activity {
     private TextView timeView;
     private TextView dateView;
     private TextView netView;
+    private IconView netIcon;
     private List<AppRepository.Entry> apps;
 
     private final Runnable clockTick = new Runnable() {
@@ -106,7 +109,18 @@ public final class HomeActivity extends Activity {
                 return;
             }
             buildHome();
-            state.showReady(home);
+            if (DegradationMatrix.compactHome(ItvRuntime.get().probe())) {
+                state.showReady(home);
+            } else {
+                // T1/T2: banner + poster row (130x195dp) + app row (88dp) exceeds the 486dp usable
+                // height at 1080p@320dpi with 5% overscan, so the 3 rows live in a vertical scroller;
+                // D-pad focus scrolling keeps the focused row visible and nothing gets clipped.
+                ScrollView scroll = new ScrollView(this);
+                scroll.setVerticalScrollBarEnabled(false);
+                scroll.addView(home, new ScrollView.LayoutParams(
+                        ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+                state.showReady(scroll);
+            }
             handler.post(new Runnable() {
                 @Override
                 public void run() {
@@ -238,15 +252,37 @@ public final class HomeActivity extends Activity {
         clockCol.addView(dateView, dlp);
         bar.addView(clockCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        netView = Itv.text(this, "", Itv.SP_CAPTION, Itv.COLOR_TEXT2, false);
+        // Network status: path icon + short label, right-aligned before the source chip.
+        LinearLayout netBox = new LinearLayout(this);
+        netBox.setOrientation(LinearLayout.HORIZONTAL);
+        netBox.setGravity(Gravity.CENTER_VERTICAL);
+        netIcon = PathIcons.view(this, "network", 16, Itv.COLOR_TEXT2);
+        netBox.addView(netIcon);
+        netView = Itv.text(this, "", Itv.SP_BODY, Itv.COLOR_TEXT2, false);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        nlp.rightMargin = Itv.dp(this, 16);
-        bar.addView(netView, nlp);
+        nlp.leftMargin = Itv.dp(this, 6);
+        netBox.addView(netView, nlp);
+        LinearLayout.LayoutParams nblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        nblp.rightMargin = Itv.dp(this, 16);
+        bar.addView(netBox, nblp);
 
         // Source switch entry: focusing it costs one D-pad move, OK opens the source list.
-        TextView sourceChip = Itv.text(this, "信号源", Itv.SP_BODY, Itv.COLOR_TEXT, true);
-        sourceChip.setPadding(Itv.dp(this, 16), Itv.dp(this, 8), Itv.dp(this, 16), Itv.dp(this, 8));
+        final LinearLayout sourceChip = new LinearLayout(this);
+        sourceChip.setOrientation(LinearLayout.HORIZONTAL);
+        sourceChip.setGravity(Gravity.CENTER_VERTICAL);
+        sourceChip.setPadding(Itv.dp(this, 16), Itv.dp(this, 8), Itv.dp(this, 14), Itv.dp(this, 8));
+        sourceChip.setBackground(Itv.roundRect(Itv.COLOR_CARD, 8, this));
+        IconView sourceIcon = PathIcons.view(this, "source", 18, Itv.COLOR_TEXT);
+        sourceChip.addView(sourceIcon);
+        TextView sourceLabel = Itv.text(this, "信号源", Itv.SP_BODY, Itv.COLOR_TEXT, true);
+        LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sllp.leftMargin = Itv.dp(this, 8);
+        sourceChip.addView(sourceLabel, sllp);
+        sourceChip.setFocusable(true);
+        sourceChip.setFocusableInTouchMode(false);
         sourceChip.setClickable(true);
         sourceChip.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -261,7 +297,6 @@ public final class HomeActivity extends Activity {
                 v.setBackground(Itv.roundRect(hasFocus ? Itv.COLOR_OVERLAY : Itv.COLOR_CARD, 8, HomeActivity.this));
             }
         });
-        sourceChip.setBackground(Itv.roundRect(Itv.COLOR_CARD, 8, this));
         if (defaultFocus == null) {
             defaultFocus = sourceChip;
         }
@@ -305,8 +340,13 @@ public final class HomeActivity extends Activity {
             dateView.setText(new SimpleDateFormat("M月d日 EEEE", Locale.CHINA).format(new Date(now)));
         }
         if (netView != null) {
-            netView.setText(isOnline() ? "已联网" : "离线");
-            netView.setTextColor(isOnline() ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+            boolean online = isOnline();
+            netView.setText(online ? "已联网" : "离线");
+            netView.setTextColor(online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+            if (netIcon != null) {
+                netIcon.setIcon(online ? "network" : "wifi-off");
+                netIcon.setColor(online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+            }
         }
     }
 

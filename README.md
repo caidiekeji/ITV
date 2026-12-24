@@ -9,7 +9,9 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 | 项 | 状态 |
 |----|------|
 | 11 个 APK（7 主应用 + 4 Legacy Kit） | ✅ 真实编译、签名(v1+v2)、zipalign；字节级可复现（本地 = CI 的 sha256 一致）；产物见 CI artifacts |
-| Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 33 项全过，行覆盖 92.7%（阈值 70%） |
+| UI 设计系统 + SVG 图标体系（`design/`） | ✅ 23 个 UI 线形图标（Path 自绘 `IconView` + `SvgPathParser`，无 VectorDrawable）+ 7 个独立启动图标（5 密度 PNG）；16 张 1920×1080 渲染预览（**HTML 1:1 复刻，非真机截图**） |
+| 开机动画（FR-14 ≤2s） | ✅ `bootanimation.zip` 1920×1080@30fps 54 帧 = 1.80s，STORED、固定时间戳；已接 `device.mk` 与发布包；**未在真机验证播放** |
+| Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 40 项全过（含 SvgPathParser 7 项），行覆盖 92.7%（阈值 70%） |
 | Python 主机工具单测 | ✅ probe/route/repack/ota/store/gates/bringup/packaging/flash 等，合成夹具 |
 | 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；条目全部 `verified:false`（未校验不上架） |
 | 主机侧工具 | ✅ itv-probe / route / compat / repack / ota-pack / flash / diag / sizegate / packaging / bringup |
@@ -27,7 +29,7 @@ export JAVA_HOME=/path/to/jdk-17
 export ANDROID_SDK_ROOT=/path/to/sdk        # 含 build-tools/34.0.0 与 platforms/android-28/android.jar
 bash scripts/load_keys.sh                    # 解码测试用签名私钥（keys/*.pem.b64）
 
-python3 android/build/gen_icons.py
+python3 android/build/gen_icons.py           # design/icons/*.svg -> PathIcons.java + mipmap PNG（需 javac）
 python3 android/build/build_android.py       # -> out/apk/*.apk + out/apk/index.json
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 bash scripts/run_java_tests.sh               # JUnit + JaCoCo 覆盖率
@@ -52,9 +54,10 @@ store/             商店 catalog（catalog.json / catalog.sig / apps/*.json / c
 keys/              测试签名密钥（私有 PEM 以 .pem.b64 入库，CI 解码；非生产密钥）
 docs/              文档
 tests/             Python 单测 + Java 主机测试
-scripts/           load_keys.sh / run_java_tests.sh / sync_aosp_assets.py
+scripts/           load_keys.sh / run_java_tests.sh / sync_aosp_assets.py / render_preview.py
+design/            UI 设计源：SVG 图标 / 开机动画 / 渲染预览（见 design/README.md）
 .github/workflows/ CI
 ```
 
-文档索引：`docs/architecture.md`、`build.md`、`lanes.md`、`compatibility.md`、`device-support.md`、
+文档索引：`design/README.md`、`design/bootanim/README.md`、`docs/architecture.md`、`build.md`、`lanes.md`、`compatibility.md`、`device-support.md`、
 `brick-recovery.md`、`store.md`、`llm-protocol.md`、`community.md`。

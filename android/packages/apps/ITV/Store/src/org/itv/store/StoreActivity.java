@@ -18,8 +18,10 @@ import org.itv.capability.Probe;
 import org.itv.capability.Result;
 import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.CardPoster;
+import org.itv.ui.IconView;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
+import org.itv.ui.PathIcons;
 import org.itv.ui.RowList;
 import org.itv.ui.SettingRow;
 import org.itv.ui.StateView;
@@ -140,7 +142,11 @@ public final class StoreActivity extends Activity {
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        col.addView(Itv.text(this, "ITV 商店", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        LinearLayout title = Itv.titleRow(this, "bag", "ITV 商店");
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = Itv.dp(this, 8);
+        col.addView(title, tlp);
         TextView sub = Itv.text(this,
                 "无广告 · 无账号 · 已校验 " + visible.size() + " 款 · 目录时间 " + catalog.generatedAt,
                 Itv.SP_BODY, Itv.COLOR_TEXT2, false);
@@ -151,8 +157,23 @@ public final class StoreActivity extends Activity {
         col.addView(sub, slp);
 
         if (visible.isEmpty()) {
-            state.showEmpty("商店暂无可用应用",
-                    "目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。");
+            // Inline empty state inside the scroller: StateView.showEmpty would be replaced by
+            // showReady(sv) right below, so the explanation must live in the same column as the import row.
+            IconView emptyIcon = PathIcons.view(this, "inbox", 40, Itv.COLOR_TEXT2);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ilp.topMargin = Itv.dp(this, 36);
+            ilp.bottomMargin = Itv.dp(this, 14);
+            col.addView(emptyIcon, ilp);
+            col.addView(Itv.text(this, "商店暂无可用应用", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+            TextView hint = Itv.text(this,
+                    "目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。",
+                    Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            hlp.topMargin = Itv.dp(this, 10);
+            hlp.bottomMargin = Itv.dp(this, 24);
+            col.addView(hint, hlp);
             addImportRow(col);
             state.showReady(sv);
             return;

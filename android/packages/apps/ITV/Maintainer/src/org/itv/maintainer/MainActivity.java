@@ -55,7 +55,8 @@ public final class MainActivity extends Activity {
 
     private void render() {
         col.removeAllViews();
-        col.addView(Itv.text(this, "维护与自愈", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        col.addView(Itv.titleRow(this, "shield", "维护与自愈"));
+        SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
         long hb = ItvRuntime.get().prefs().getLong(MaintainerService.KEY_HEARTBEAT, 0);
         boolean running = hb > 0 && System.currentTimeMillis() - hb < 90000;
         int attempts = ItvRuntime.get().prefs().getInt(MaintainerService.KEY_BOOT_ATTEMPTS, 0);
@@ -88,7 +89,7 @@ public final class MainActivity extends Activity {
             addRow("自检结果", "", lastCheck, null);
         }
 
-        SettingRow check = addRow("运行自检", "探针 / 存储 / 预置链 / 服务", "", new View.OnClickListener() {
+        SettingRow check = addRow("pulse", "运行自检", "探针 / 存储 / 预置链 / 服务", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 runSelfCheck();
@@ -96,7 +97,7 @@ public final class MainActivity extends Activity {
         });
         check.requestFocus();
 
-        addRow("启动守护服务", "手动拉起看门狗", "", new View.OnClickListener() {
+        addRow("shield", "启动守护服务", "手动拉起看门狗", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startService(new Intent(MainActivity.this, MaintainerService.class));
@@ -105,7 +106,7 @@ public final class MainActivity extends Activity {
             }
         });
 
-        addRow("导出日志", "探针 + 本应用日志 zip（目标 ≤3 秒）", "", new View.OnClickListener() {
+        addRow("download", "导出日志", "探针 + 本应用日志 zip（目标 ≤3 秒）", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 exportLogs();
@@ -131,7 +132,11 @@ public final class MainActivity extends Activity {
     }
 
     private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, title, subtitle);
+        return addRow(null, title, subtitle, value, click);
+    }
+
+    private SettingRow addRow(String icon, String title, String subtitle, String value, View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, icon, title, subtitle);
         row.fullWidth();
         row.setValue(value);
         if (click != null) {

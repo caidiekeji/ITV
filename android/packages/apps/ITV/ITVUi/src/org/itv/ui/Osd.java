@@ -41,7 +41,8 @@ public final class Osd {
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.RIGHT);
         int margin = Itv.dp(a, 32);
-        tlp.setMargins(margin, margin, margin, margin);
+        // 88dp top keeps toasts clear of the launcher clock bar (status + source chip sit above it).
+        tlp.setMargins(margin, Itv.dp(a, 88), margin, margin);
         layer.addView(toastColumn, tlp);
     }
 

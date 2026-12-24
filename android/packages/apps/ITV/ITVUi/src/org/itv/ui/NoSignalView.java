@@ -15,6 +15,12 @@ public final class NoSignalView extends LinearLayout {
         setGravity(Gravity.CENTER);
         setBackgroundColor(0xFF000000);
 
+        IconView icon = PathIcons.view(c, "no-signal", 56, Itv.COLOR_TEXT2);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ilp.bottomMargin = Itv.dp(c, 18);
+        addView(icon, ilp);
+
         TextView title = Itv.text(c, "无信号", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         addView(title);
 

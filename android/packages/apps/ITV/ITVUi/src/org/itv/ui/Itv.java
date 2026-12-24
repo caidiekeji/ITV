@@ -94,6 +94,23 @@ public final class Itv {
         return t;
     }
 
+    /** Page title with a leading path-drawn accent icon (28dp title, 28dp icon). */
+    public static android.widget.LinearLayout titleRow(Context c, String iconName, String title) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(c);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        if (iconName != null) {
+            android.view.View icon = PathIcons.view(c, iconName, 28, COLOR_ACCENT);
+            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+            ilp.rightMargin = dp(c, 10);
+            row.addView(icon, ilp);
+        }
+        row.addView(text(c, title, SP_TITLE, COLOR_TEXT, true));
+        return row;
+    }
+
     public static FrameLayout.LayoutParams match(int width, int height) {
         return new FrameLayout.LayoutParams(width, height);
     }

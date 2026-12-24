@@ -1,0 +1,597 @@
+#!/usr/bin/env python3
+"""Render the ITV UI design preview screens (1920x1080, TV, 240dpi => 1dp = 1.5px, 5% overscan).
+
+This is a *source-faithful HTML replica* of the programmatic Android views (ITVUi + Activities):
+tokens, dp/sp sizes, paddings, radii, copy strings and tile colours are taken from the Java
+sources (Itv.java, HomeActivity, SettingsActivity, SectionActivity, StoreActivity, OtaActivity,
+DiagActivity, MainActivity, SetupActivity, NoSignalView, Osd, StateView, SettingRow, SettingTile,
+CardPoster, CardBanner, AppIconView, FocusFrame). Sample data (clock time, device values) is
+illustrative; real device screenshots must be taken on an Android build.
+
+Why not a device screenshot: the cloud host has no /dev/kvm, so an Android emulator cannot run.
+The replica exists to verify visual consistency (tokens, hierarchy, focus ring, icon alignment)
+and is clearly labelled as a render preview wherever it is shown.
+
+Usage: python3 scripts/render_preview.py [--no-shots]
+Outputs: design/preview/pages.html, design/preview/shots/<id>.png, design/preview/overview.png
+"""
+import argparse
+import base64
+import html
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI_ICONS = ROOT / "design" / "icons" / "ui"
+APPS_ROOT = ROOT / "android" / "packages" / "apps" / "ITV"
+OUT_DIR = ROOT / "design" / "preview"
+SHOTS_DIR = OUT_DIR / "shots"
+PAGES = OUT_DIR / "pages.html"
+
+W, H = 1920, 1080
+SCALE = 1.5  # 240dpi TV => 1dp = 1.5px
+OVERSCAN_X = int(W * 0.05)  # 96px, matches Itv.applyOverscan(percent=5)
+OVERSCAN_Y = int(H * 0.05)  # 54px
+
+# PRD §9 tokens == Itv.java constants
+BG = "#0B0B0F"
+CARD = "#16161C"
+OVERLAY = "#1F1F27"
+TEXT = "#F5F5F7"
+TEXT2 = "#9A9AA5"
+ACCENT = "#3D8BFF"
+FOCUS = "#FFFFFF"
+ERROR = "#FF5A5A"
+TILE_COLORS = [0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2A3F5A,
+               0xFF3F4A22, 0xFF502D2D, 0xFF1D4652, 0xFF45355B, 0xFF2F4B3A, 0xFF55462A]
+
+# Labels from res/values/strings.xml; modules that appear in the Launcher (own package excluded)
+APPS = [
+    ("ITV 升级", "Ota", "org.itv.ota", "ota"),
+    ("ITV 商店", "Store", "org.itv.store", "store"),
+    ("ITV 维护", "Maintainer", "org.itv.maintainer", "maintainer"),
+    ("ITV 诊断", "Diag", "org.itv.diag", "diag"),
+    ("ITV 设置", "Settings", "org.itv.settings", "settings"),
+    ("ITV 向导", "Setup", "org.itv.setup", "setup"),
+]
+APP_ICON = {a[2]: APPS_ROOT / a[1] / "res" / "mipmap-xxxhdpi" / "ic_launcher.png" for a in APPS}
+
+
+def app_icon_url(pkg):
+    """Path relative to design/preview/pages.html so the preview stays portable."""
+    return "../../android/packages/apps/ITV/%s/res/mipmap-xxxhdpi/ic_launcher.png" % {
+        a[2]: a[1] for a in APPS}[pkg]
+
+
+def dp(v):
+    return int(round(v * SCALE))
+
+
+def hex_rgb(c):
+    c = c.lstrip("#")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+
+
+def rgb_hex(r, g, b):
+    return "#%02X%02X%02X" % (int(round(r)), int(round(g)), int(round(b)))
+
+
+def blend(base_hex, over_hex, ratio):
+    br, bg, bb = hex_rgb(base_hex)
+    orr, og, ob = hex_rgb(over_hex)
+    return rgb_hex(br * (1 - ratio) + orr * ratio, bg * (1 - ratio) + og * ratio, bb * (1 - ratio) + ob * ratio)
+
+
+def java_hash(s):
+    h = 0
+    for ch in s:
+        h = (31 * h + ord(ch)) & 0xFFFFFFFF
+    if h >= 2 ** 31:
+        h -= 2 ** 32
+    return h
+
+
+def tile_color(pkg):
+    return "#%06X" % (TILE_COLORS[abs(java_hash(pkg)) % 12] & 0xFFFFFF)
+
+
+def icon(name, size_dp, color):
+    svg = (UI_ICONS / (name + ".svg")).read_text(encoding="utf-8")
+    svg = svg.replace('viewBox="0 0 24 24" fill="none" stroke="currentColor"', 'viewBox="0 0 24 24" fill="none" stroke="%s"' % color)
+    svg = svg.replace("<svg ", '<svg width="%d" height="%d" style="display:block;flex:none" ' % (dp(size_dp), dp(size_dp)), 1)
+    return svg.strip()
+
+
+def icon_px(name, px, color):
+    svg = (UI_ICONS / (name + ".svg")).read_text(encoding="utf-8")
+    svg = svg.replace('viewBox="0 0 24 24" fill="none" stroke="currentColor"', 'viewBox="0 0 24 24" fill="none" stroke="%s"' % color)
+    svg = svg.replace("<svg ", '<svg width="%d" height="%d" style="display:block;flex:none" ' % (px, px), 1)
+    return svg.strip()
+
+
+CSS = """
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Noto Sans",sans-serif;
+  color:#F5F5F7;-webkit-font-smoothing:antialiased}
+.screen{position:relative;width:1920px;height:1080px;background:#0B0B0F;overflow:hidden;display:none}
+.screen.on{display:block}
+.safe{position:absolute;left:96px;right:96px;top:54px;bottom:54px;display:flex;flex-direction:column}
+.scrollpad-settings{padding:42px 72px 42px 72px}
+.titlerow{display:flex;align-items:center}
+.titlerow .t{font-size:42px;font-weight:700;line-height:1.1}
+.sub{font-size:21px;color:#9A9AA5;line-height:1.1}
+.body{font-size:21px;line-height:1.1}
+.caption{font-size:18px;line-height:1.1}
+.spacer{flex:1}
+/* Focus frame: 1.05 scale + 2dp (3px) white outline, offset 3dp, radius 12dp (18px) */
+.ff{position:relative;display:flex}
+.ff.focused{transform:scale(1.05);z-index:5}
+.ff.focused::after{content:"";position:absolute;left:-7.5px;top:-7.5px;right:-7.5px;bottom:-7.5px;
+  border:3px solid #FFFFFF;border-radius:18px;pointer-events:none}
+/* Home */
+.home{padding:18px 36px 18px 36px;display:flex;flex-direction:column}
+.clockbar{display:flex;align-items:center;height:48px}
+.clock{font-size:42px;font-weight:700;line-height:1.1;letter-spacing:0.5px}
+.date{font-size:21px;color:#9A9AA5;margin-left:21px;line-height:1.1}
+.netbox{display:flex;align-items:center;margin-right:24px}
+.nettext{font-size:21px;color:#9A9AA5;margin-left:9px;line-height:1.1}
+.chip{display:flex;align-items:center;background:#16161C;border-radius:12px;padding:12px 21px 12px 24px}
+.chip .lbl{font-size:21px;font-weight:700;margin-left:12px;line-height:1.1}
+.chip.focused-raw{background:#1F1F27}
+.banner{width:100%;height:210px;border-radius:24px;padding:30px 42px;display:flex;flex-direction:column;justify-content:center}
+.banner .action{align-self:flex-start;font-size:18px;font-weight:700;background:rgba(61,139,255,0.33);
+  border-radius:9px;padding:5px 12px;line-height:1.1;margin-bottom:15px}
+.banner .title{font-size:42px;font-weight:700;line-height:1.1}
+.banner .sub2{font-size:21px;line-height:1.1;margin-top:9px;color:#B8B8BE}
+.rowhead{font-size:27px;font-weight:700;line-height:1.1;margin-bottom:15px}
+.posters{display:flex;padding:9px;overflow:hidden}
+.poster{flex:none;border-radius:18px;padding:15px;display:flex;flex-direction:column;justify-content:flex-end}
+.poster .badge{align-self:flex-start;font-size:18px;font-weight:700;background:rgba(0,0,0,0.4);
+  border-radius:6px;padding:3px 9px;line-height:1.1;margin-bottom:12px}
+.poster .pt{font-size:27px;font-weight:700;line-height:1.1}
+.approw{display:flex;padding:9px}
+.appitem{display:flex;flex-direction:column;align-items:center;padding:6px;width:168px}
+.appitem img{width:132px;height:132px;border-radius:24px;display:block}
+.appitem .al{font-size:18px;line-height:1.1;margin-top:9px;max-width:150px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;text-align:center}
+/* Settings tiles */
+.grid2{display:flex;flex-wrap:wrap;gap:21px}
+.tile{flex:1 1 calc(50% - 11px);min-height:144px;border-radius:24px;background:#16161C;
+  display:flex;align-items:center;padding:27px 30px}
+.tile.focused{background:BLEND_FOCUS}
+.tile .ibox{width:66px;height:66px;border-radius:18px;background:#1F1F27;display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
+.tile.focused .ibox{background:#3D8BFF}
+.tile .tt{font-size:27px;font-weight:700;line-height:1.1}
+.tile .ts{font-size:18px;color:#9A9AA5;line-height:1.1;margin-top:6px}
+/* Setting rows */
+.srow{display:flex;align-items:center;background:#16161C;border-radius:18px;padding:18px 24px 18px 30px}
+.srow.focused{background:BLEND_FOCUS}
+.srow .itext{flex:1;min-width:0}
+.srow .top{display:flex;align-items:center}
+.srow .st{flex:1;font-size:27px;line-height:1.1}
+.srow .sv{font-size:21px;color:#9A9AA5;line-height:1.1;margin-left:12px;white-space:nowrap}
+.srow .ss{font-size:18px;color:#9A9AA5;line-height:1.1;margin-top:6px}
+.srow .chev{margin-left:12px;display:flex}
+.srow .ifocus{width:57px;height:57px;border-radius:15px;background:#1F1F27;display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
+/* Empty / states */
+.statewrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.stitle{font-size:42px;font-weight:700;line-height:1.1}
+.shint{font-size:21px;color:#9A9AA5;line-height:1.1;margin-top:15px}
+.retry{margin-top:30px;background:#3D8BFF;color:#F5F5F7;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
+.retry.focused{background:#FFFFFF;color:#0B0B0F}
+/* OSD */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,0.55)}
+.volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;background:#1F1F27;border-radius:24px;padding:27px 36px}
+.volpanel .vl{font-size:27px;font-weight:700;line-height:1.1}
+.segs{display:flex;gap:9px;margin-top:18px}
+.segs div{flex:1;height:15px;border-radius:4.5px}
+.toasts{position:absolute;top:132px;right:48px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.toast{background:#1F1F27;border-radius:18px;padding:18px 27px;font-size:21px;max-width:540px;line-height:1.1}
+/* Steps */
+.stephead{font-size:21px;color:#3D8BFF;font-weight:700;line-height:1.1}
+/* Spin */
+.spin{width:60px;height:60px;border-radius:50%;border:6px solid #2A2A35;border-top-color:#3D8BFF;margin-bottom:24px}
+""".replace("BLEND_FOCUS", blend(CARD, ACCENT, 0.30))
+
+
+# ---------------------------------------------------------------- helpers
+def ff(inner, focused=False, extra_style=""):
+    return '<div class="ff%s" style="%s">%s</div>' % (" focused" if focused else "", extra_style, inner)
+
+
+def setting_row(icon_name, title, subtitle, value, focused=False):
+    icon_box = ""
+    if icon_name:
+        icon_box = '<div class="ifocus">%s</div>' % icon(icon_name, 22, ACCENT)
+    sub = '<div class="ss">%s</div>' % html.escape(subtitle) if subtitle else ""
+    val = '<div class="sv">%s</div>' % html.escape(value) if value else ""
+    chev_color = TEXT if focused else TEXT2
+    return ('<div class="srow%s">%s<div class="itext"><div class="top"><div class="st">%s</div>%s</div>%s</div>'
+            '<div class="chev">%s</div></div>') % (
+        " focused" if focused else "", icon_box, html.escape(title), val, sub,
+        icon_px("chevron-right", dp(18), chev_color))
+
+
+def tile(icon_name, title, subtitle, focused=False):
+    return ('<div class="tile%s"><div class="ibox">%s</div><div><div class="tt">%s</div>'
+            '<div class="ts">%s</div></div></div>') % (
+        " focused" if focused else "", icon(icon_name, 24, TEXT if focused else ACCENT),
+        html.escape(title), html.escape(subtitle))
+
+
+def poster(label, badge, color, w_dp=130, h_dp=195):
+    top = color
+    bottom = blend(color, "#000000", 0.55)
+    return ('<div class="poster" style="width:%dpx;height:%dpx;background:linear-gradient(180deg,%s 0%%,%s 100%%)">'
+            '<div class="badge">%s</div><div class="pt">%s</div></div>') % (
+        dp(w_dp), dp(h_dp), top, bottom, html.escape(badge), html.escape(label))
+
+
+def app_item(label, pkg, focused=False):
+    img = app_icon_url(pkg)
+    inner = '<div class="appitem"><img src="%s" alt=""><div class="al">%s</div></div>' % (img, html.escape(label))
+    return ff(inner, focused, "margin-right:12px")
+
+
+def clock_bar(focus_chip=False, online=True):
+    net_color = TEXT2 if online else ERROR
+    net_icon = "network" if online else "wifi-off"
+    chip = '<div class="chip%s">%s<div class="lbl">信号源</div></div>' % (
+        " focused-raw" if focus_chip else "", icon("source", 18, TEXT))
+    chip_wrapped = ff(chip, focus_chip)
+    return ('<div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div>'
+            '<div class="spacer"></div><div class="netbox">%s<div class="nettext" style="color:%s">%s</div></div>%s</div>') % (
+        icon(net_icon, 16, net_color), net_color, "已联网" if online else "离线", chip_wrapped)
+
+
+# ---------------------------------------------------------------- screens
+SCREENS = []
+
+
+def add(sid, label, body, note=""):
+    SCREENS.append((sid, label, body, note))
+
+
+# 1. Home (T1/T2) — initial focus on the 信号源 chip (defaultFocus in code)
+banner_inner = ('<div class="banner" style="background:linear-gradient(90deg,#1B2A4A 0%,#16161C 100%)">'
+                '<div class="action">ITV · 应用</div><div class="title">应用库</div>'
+                '<div class="sub2">共 6 个应用 · 按 OK 查看全部</div></div>')
+posters_html = "".join(poster(a[0], "应用", tile_color(a[2])) + '<div style="width:21px;flex:none"></div>' for a in APPS)
+
+add("home", "桌面（T1/T2）· 初始焦点在信号源", """
+<div class="safe"><div class="home">
+  %s
+  <div style="height:18px"></div>
+  %s
+  <div style="height:21px"></div>
+  <div class="rowhead">推荐</div>
+  <div class="posters">%s</div>
+  <div style="height:18px"></div>
+  <div class="rowhead">应用</div>
+  <div class="approw">%s</div>
+</div></div>
+""" % (clock_bar(focus_chip=True), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
+       "".join(app_item(a[0], a[2]) for a in APPS)), "focus: 信号源 chip（1.05 + 白框）")
+
+# 2. Home — focus on app tile
+add("home-apps", "桌面（T1/T2）· 应用行焦点", """
+<div class="safe"><div class="home">
+  %s
+  <div style="height:18px"></div>
+  %s
+  <div style="height:21px"></div>
+  <div class="rowhead">推荐</div>
+  <div class="posters">%s</div>
+  <div style="height:18px"></div>
+  <div class="rowhead">应用</div>
+  <div class="approw">%s</div>
+</div></div>
+""" % (clock_bar(), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
+       "".join(app_item(a[0], a[2], focused=(i == 1)) for i, a in enumerate(APPS))), "focus: 应用图标")
+
+# 3. Home compact (T3/T4): clock bar + 4-column grid
+cells = []
+for i, a in enumerate(APPS):
+    cells.append(ff('<div class="appitem" style="width:100%%"><img src="%s" alt=""><div class="al">%s</div></div>' % (
+        app_icon_url(a[2]), html.escape(a[0])), focused=(i == 0),
+        extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start"))
+grid_rows = "".join('<div style="display:flex">%s</div>' % "".join(cells[r * 4:(r + 1) * 4]) for r in range(2))
+add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无横幅/海报", """
+<div class="safe"><div class="home">
+  %s
+  <div style="height:21px"></div>
+  <div>%s</div>
+</div></div>
+""" % (clock_bar(), grid_rows), "T3/T4 降级：无 banner、无海报行")
+
+# 4. Settings hub — 2x4 icon tile grid
+SECTIONS = [("network", "网络", "Wi-Fi / 以太网 / 蓝牙"), ("display", "显示", "模式 / HDR / 过扫描 / 屏保"),
+            ("sound", "声音", "输出音量 / 直通 / 音画同步"), ("storage", "存储", "内部存储空间"),
+            ("apps", "应用", "已安装应用与权限"), ("system", "系统", "SoC / 内核 / 通道 / Tier"),
+            ("remote", "遥控", "键位配置与重映射"), ("developer", "开发者", "ADB / 构建类型 / 权限说明")]
+tiles_html = "".join(tile(s[3] if len(s) > 3 else {"network": "network", "display": "display", "sound": "sound", "storage": "storage", "apps": "apps", "system": "system", "remote": "remote", "developer": "developer"}[s[0]], s[1], s[2], focused=(i == 0))
+                   for i, s in enumerate(SECTIONS))
+add("settings", "设置中心 · 2 列图标磁贴（新）", """
+<div class="safe"><div class="col scrollpad-settings">
+  <div class="titlerow" style="margin-bottom:30px">%s<div class="t" style="margin-left:15px">设置</div></div>
+  <div class="grid2">%s</div>
+</div></div>
+""" % (icon("gear", 28, ACCENT), tiles_html), "8 个分区一屏可扫读，图标用 Path 自绘")
+
+# 5. Settings section (display) — first row focused
+rows = [("显示模式", "按 OK 切换，仅列出设备报告的模式", "1920x1080p60"),
+        ("HDR", "由屏幕与解码器协商（只读）", "HDR10, HLG"),
+        ("过扫描校正", "0 / 3 / 5 / 8%", "5%"),
+        ("屏保", "无操作后进入纯黑屏保", "5 分钟")]
+rows_html = "".join(setting_row(None, t, s, v, focused=(i == 0)) + '<div style="height:15px"></div>' for i, (t, s, v) in enumerate(rows))
+add("settings-display", "设置 › 显示 · 行焦点 + 图标 chevron", """
+<div class="safe"><div class="col scrollpad-settings">
+  <div class="t" style="font-size:42px;font-weight:700;margin-bottom:24px">显示</div>
+  %s
+</div></div>
+""" % rows_html, "SectionActivity.buildDisplay 行（值来自 probe）")
+
+# 6. Store — actual empty state (0 verified entries) with import row
+add("store", "商店 · 当前真实状态（0 款已校验）", """
+<div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
+  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">ITV 商店</div></div>
+  <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 0 款 · 目录时间 2026-12-24T17:12:57Z</div>
+  <div style="margin-top:54px">%s</div>
+  <div class="t" style="font-size:42px;font-weight:700;margin-top:21px">商店暂无可用应用</div>
+  <div class="body" style="color:#9A9AA5;margin-top:15px;line-height:1.35">目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。</div>
+  <div style="height:36px"></div>
+  %s
+</div></div>
+""" % (icon("bag", 28, ACCENT), icon("inbox", 40, TEXT2), setting_row(None, "从 U 盘导入目录", "选择目录包 zip（含 catalog.json + catalog.sig）", "", focused=True)), "空态 + 导入入口（修复了空态被 showReady 覆盖的问题）")
+
+# 7. Store — populated layout preview (when entries are verified)
+catalog = json.loads((ROOT / "store" / "catalog.json").read_text(encoding="utf-8"))
+CAT_LABEL = {"media": "影视媒体", "tools": "工具", "game": "游戏", "music": "音乐", "read": "阅读", "eff": "效率"}
+
+
+def store_row(title, apps):
+    ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]), tile_color(a["package"])) +
+                 '<div style="width:21px;flex:none"></div>' for a in apps)
+    return '<div style="height:24px"></div><div class="rowhead">%s</div><div class="posters">%s</div>' % (html.escape(title), ps)
+
+
+media = [a for a in catalog["apps"] if a["category"] == "media"][:6]
+populated = store_row("精选", catalog["apps"][:6]) + store_row("必备", catalog["apps"][6:12])
+add("store-list", "商店 · 有已校验应用时的布局（源码布局预览）", """
+<div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
+  <div class="titlerow" style="margin-bottom:12px">%s<div class="t" style="margin-left:15px">ITV 商店</div></div>
+  <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 24 款 · 目录时间 2026-12-24T17:12:57Z</div>
+  %s
+</div></div>
+""" % (icon("bag", 28, ACCENT), populated), "当前目录 24 款全部 verified:false，此屏仅验证布局；海报名称取自真实 catalog")
+
+# 8. OTA
+ota_rows = (setting_row(None, "当前版本", "", "ITV OS 5.0.0 (50000) · Android 11") + '<div style="height:12px"></div>' +
+            setting_row(None, "回滚索引", "", "1") + '<div style="height:12px"></div>' +
+            setting_row(None, "安全补丁", "", "2026-12-01") + '<div style="height:12px"></div>' +
+            setting_row(None, "升级槽位", "", "应用套件：用户确认/静默安装；系统包：Recovery（需系统签名）") + '<div style="height:12px"></div>' +
+            setting_row(None, "最近结果", "", "尚未升级"))
+add("ota", "系统升级 · 标题图标 + 行图标 + chevron", """
+<div class="safe"><div class="col scrollpad-settings">
+  <div class="titlerow" style="margin-bottom:15px">%s<div class="t" style="margin-left:15px">系统升级</div></div>
+  <div class="body" style="color:#9A9AA5;margin-bottom:21px">校验顺序：SHA-256 → 签名 → rollback_index → 补丁日期；任一失败立即删除升级包。</div>
+  %s
+  <div style="height:18px"></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+</div></div>
+""" % (icon("upgrade", 28, ACCENT), ota_rows,
+       setting_row("download", "选择升级包", "选择 itv_ota_*.zip（由 itv_ota_pack.py 签名生成）", "按 OK 选择", focused=True),
+       setting_row("inbox", "导出升级日志", "记录每次校验的时间与结果码", "/sdcard/Download/itv_ota.log")), "pick 行默认焦点")
+
+# 9. Diag
+diag_rows = [("设备", "Amlogic · s905x4 · Android 11 (API 30)", "Tier T1 · 内核 5.4.180"),
+             ("解码能力", "h264=true hevc=true av1=false 4k60=true", ""),
+             ("显示", "模式 [1920x1080p60] · HDR [hdr10, hlg]", ""),
+             ("输入", "TIF=false · CEC=true · HDMI 口 2", ""),
+             ("帧耗时采样", "P50 / P95（最近 120 帧）", "14 ms / 31 ms"),
+             ("最近导出", "脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位", "itv_diag_20261225.zip")]
+diag_html = "".join(setting_row(None, t, s, v) + '<div style="height:15px"></div>' for t, s, v in diag_rows)
+add("diag", "诊断 · 设备/能力/采样 + 操作行", """
+<div class="safe"><div class="col scrollpad-settings">
+  <div class="titlerow" style="margin-bottom:15px">%s<div class="t" style="margin-left:15px">诊断</div></div>
+  %s
+  <div style="height:3px"></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+</div></div>
+""" % (icon("pulse", 28, ACCENT), diag_html,
+       setting_row("download", "导出诊断包", "zip 目标 ≤3 秒：probe + 日志 + 性能", "", focused=True),
+       setting_row("inbox", "查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", ""),
+       setting_row(None, "重新采样帧耗时", "约 0.5 秒", "")), "首操作行默认焦点")
+
+# 10. Maintainer
+maint_rows = [("守护服务", "START_STICKY，30 秒心跳，60 秒无异常视为启动成功", "运行中"),
+              ("启动失败计数", "连续 3 次启动失败 → 尝试回滚到 Recovery", "0"),
+              ("最近心跳", "", "21:41:56"),
+              ("系统内存", "可用 / 总计", "912 MB / 2048 MB"),
+              ("本进程内存 (PSS)", "常驻内存", "18 MB"),
+              ("可见服务数", "常驻预算 ≤25（Android 8+ 仅本应用可见）", "1"),
+              ("自检结果", "", "4/4 通过（38ms）")]
+maint_html = "".join(setting_row(None, t, s, v) + '<div style="height:15px"></div>' for t, s, v in maint_rows)
+add("maintainer", "维护与自愈 · 守护状态与操作", """
+<div class="safe"><div class="col scrollpad-settings">
+  <div class="titlerow" style="margin-bottom:15px">%s<div class="t" style="margin-left:15px">维护与自愈</div></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+  <div style="height:15px"></div>
+  %s
+</div></div>
+""" % (icon("shield", 28, ACCENT), maint_html,
+       setting_row("pulse", "运行自检", "探针 / 存储 / 预置链 / 服务", "", focused=True),
+       setting_row("shield", "启动守护服务", "手动拉起看门狗", ""),
+       setting_row("download", "导出日志", "探针 + 本应用日志 zip（目标 ≤3 秒）", "")), "操作行带图标")
+
+# 11. Setup wizard
+add("setup", "首启向导 · 步骤 1 / 5", """
+<div class="safe" style="padding:54px 84px 54px 84px">
+  <div class="stephead">ITV 首启向导 · 步骤 1 / 5</div>
+  <div style="height:24px"></div>
+  <div class="t" style="font-size:42px;font-weight:700">欢迎使用 ITV OS</div>
+  <div style="height:27px"></div>
+  <div style="font-size:27px;color:#9A9AA5;line-height:1.35">一套代码 · 四家 SoC · 一 SoC 一镜像。首启向导只需 5 步，全部完成约 1 分钟。</div>
+  <div style="height:18px"></div>
+  <div class="body" style="color:#9A9AA5;line-height:1.35">硬件不支持的选项不会出现在系统中；受限能力会明确标注“需刷机解锁”。</div>
+  <div style="height:36px"></div>
+  %s
+</div>
+""" % setting_row(None, "开始设置", "下一步：网络", "", focused=True), "步骤文案 + 行动行")
+
+# 12. No signal
+add("no-signal", "无信号页 · NoSignalView", """
+<div class="safe"><div class="statewrap" style="background:#000000;margin:-54px -96px;height:1080px">
+  %s
+  <div class="stitle" style="margin-top:27px">无信号</div>
+  <div style="font-size:27px;color:#9A9AA5;margin-top:18px">信号源：HDMI 1</div>
+  <div class="shint" style="margin-top:36px">请检查信号线，或按返回键切换信号源</div>
+</div></div>
+""" % icon("no-signal", 56, TEXT2), "禁止静默黑屏（PRD FR-03）")
+
+# 13. State trio
+add("states", "四态组件 · Loading / Empty / Error", """
+<div style="position:absolute;inset:0;display:flex">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
+    <div class="spin"></div><div style="font-size:27px;color:#9A9AA5">正在准备桌面</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #16161C">
+    %s<div class="stitle" style="margin-top:21px">没有可显示的应用</div>
+    <div class="shint">安装应用后回到桌面即可看到</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+    %s<div style="font-size:27px;font-weight:700;color:#FF5A5A;margin-top:18px">桌面加载失败：RuntimeException</div>
+    <div class="retry focused">重试</div>
+  </div>
+</div>
+""" % (icon("inbox", 40, TEXT2), icon("alert", 36, ERROR)), "StateView：loading / empty(inbox) / error(alert + 重试)")
+
+# 14. OSD (volume + 2 toasts over home)
+dim_home = ('<div class="safe"><div class="home">%s<div style="height:18px"></div>%s'
+            '<div style="height:21px"></div><div class="rowhead">推荐</div><div class="posters">%s</div></div></div>'
+            '<div class="toasts"><div class="toast">显示模式：1920x1080p60</div><div class="toast">升级包校验通过：v5.0.0</div></div>'
+            '<div class="volpanel"><div class="vl">音量 40</div><div class="segs">%s</div></div>') % (
+    clock_bar(), ff(banner_inner, False, "margin-top:18px;width:100%"), posters_html,
+    "".join('<div style="background:%s"></div>' % (ACCENT if i < 4 else "#33333D") for i in range(10)))
+add("osd", "OSD · 音量条（480dp/10 段）+ 右上提示卡（≤2）", dim_home, "FR-14")
+
+# 15. Apps grid
+cells = []
+for i, a in enumerate(APPS):
+    cells.append(ff('<div class="appitem" style="width:100%%"><img src="%s" alt=""><div class="al">%s</div></div>' % (
+        app_icon_url(a[2]), html.escape(a[0])), focused=(i == 0),
+        extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start"))
+grid_rows = "".join('<div style="display:flex">%s</div>' % "".join(cells[r * 4:(r + 1) * 4]) for r in range(2))
+add("apps", "全部应用 · 4 列图标网格（AppsActivity）", """
+<div class="safe"><div style="padding:36px 48px 36px 48px">%s</div></div>
+""" % grid_rows, "4 列 × N 行")
+
+# 16. Source list
+src_rows = ["HDMI 1", "HDMI 2", "AV", "有线电视"]
+src_html = "".join(
+    '<div style="display:flex;align-items:center;background:%s;border-radius:18px;padding:24px 36px;margin-bottom:12px">%s<div style="font-size:27px;margin-left:18px">%s</div></div>' % (
+        blend(CARD, ACCENT, 0.4) if i == 0 else CARD, icon("source", 24, TEXT if i == 0 else TEXT2), html.escape(s))
+    for i, s in enumerate(src_rows))
+add("source", "选择信号源 · SourceActivity 列表", """
+<div class="safe"><div class="col scrollpad-settings" style="padding:54px 72px 54px 72px">
+  <div class="t" style="font-size:42px;font-weight:700;margin-bottom:30px">选择信号源</div>
+  %s
+</div></div>
+""" % src_html, "仅列出设备真实报告的输入源")
+
+
+def build_pages():
+    nav = "".join('<a href="#%s">%s</a>' % (sid, html.escape(label)) for sid, label, _b, _n in SCREENS)
+    body = []
+    for sid, label, content, note in SCREENS:
+        body.append('<section class="screen" id="%s" data-label="%s">%s</section>' % (sid, html.escape(label), content))
+    doc = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>ITV OS UI preview</title><style>%s</style></head>
+<body>
+<!-- RENDER PREVIEW ONLY: source-faithful HTML replica of the Android views (no emulator available on host).
+     Open as pages.html#<screen-id>; scripts/render_preview.py screenshots each screen at 1920x1080. -->
+%s
+<script>
+function show(){var id=decodeURIComponent((location.hash||'').slice(1))||'home';
+  var all=document.querySelectorAll('.screen');
+  for(var i=0;i<all.length;i++){all[i].classList.toggle('on', all[i].id===id);}}
+window.addEventListener('hashchange', show); show();
+</script>
+</body></html>
+""" % (CSS, "\n".join(body))
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    PAGES.write_text(doc, encoding="utf-8")
+
+
+def find_chromium():
+    import shutil
+    for name in ("chromium", "chromium-browser", "google-chrome"):
+        p = shutil.which(name)
+        if p:
+            return p
+    raise SystemExit("chromium not found")
+
+
+def render_shots():
+    SHOTS_DIR.mkdir(parents=True, exist_ok=True)
+    chromium = find_chromium()
+    for sid, label, _b, _n in SCREENS:
+        out = SHOTS_DIR / (sid + ".png")
+        subprocess.run([
+            chromium, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+            "--force-device-scale-factor=1", "--window-size=%d,%d" % (W, H),
+            "--virtual-time-budget=1200", "--screenshot=" + str(out),
+            PAGES.as_uri() + "#" + sid,
+        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("rendered %d screenshots -> %s" % (len(SCREENS), SHOTS_DIR))
+
+
+def build_overview():
+    from PIL import Image, ImageDraw, ImageFont
+    cols, tw, th, pad, cap = 4, 480, 270, 16, 34
+    rows = (len(SCREENS) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (tw + pad) + pad, rows * (th + cap + pad) + pad), (5, 5, 8))
+    d = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 17)
+    except Exception:
+        font = ImageFont.load_default()
+    for i, (sid, label, _b, _n) in enumerate(SCREENS):
+        shot = SHOTS_DIR / (sid + ".png")
+        if not shot.is_file():
+            continue
+        im = Image.open(shot).convert("RGB").resize((tw, th), Image.LANCZOS)
+        x = pad + (i % cols) * (tw + pad)
+        y = pad + (i // cols) * (th + cap + pad)
+        sheet.paste(im, (x, y))
+        d.text((x + 2, y + th + 6), label, fill=(154, 154, 165), font=font)
+    out = OUT_DIR / "overview.png"
+    sheet.save(out)
+    print("overview -> %s" % out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-shots", action="store_true")
+    args = ap.parse_args()
+    build_pages()
+    print("pages -> %s (%d screens)" % (PAGES, len(SCREENS)))
+    if not args.no_shots:
+        render_shots()
+        build_overview()
+
+
+if __name__ == "__main__":
+    main()

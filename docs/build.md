@@ -25,7 +25,19 @@
 之间对比 sha256 验证）。代价是 dex 不压缩，11 个 APK 合计约 0.85MB（T1 预算 20MB / T4 12MB）。
 
 配置在 `android/build/apps.json`（versionCode 50000 / versionName 5.0.0 / targetSdk 28 / 签名
-`keys/itv_testkey.jks`，alias `itv`，密码 `android`）。`gen_icons.py` 生成 55 个 PNG 图标。
+`keys/itv_testkey.jks`，alias `itv`，密码 `android`）。
+
+### 图标与开机动画产物
+
+| 生成物 | 命令 | 依赖 |
+|--------|------|------|
+| `ITVUi/src/org/itv/ui/PathIcons.java`（23 个 UI 图标的路径表） | `python3 android/build/gen_icons.py` | `design/icons/ui/*.svg` |
+| 11 个 APK × 5 密度 `res/mipmap-*/ic_launcher.png` | 同上（调用 `android/tools/design/SvgRaster.java`） | `design/icons/app/*.svg`、`device/itv/*/apps.json` 的 `icon` 字段、javac |
+| `android/device/itv/common/bootanimation/bootanimation.zip` | `python3 android/build/gen_bootanim.py` | chromium + PIL；产物已入库，CI 不重跑 |
+| `design/preview/pages.html` + `shots/*.png` + `overview.png` | `python3 scripts/render_preview.py` | chromium（无头截图）；仅用于设计查验，不参与 APK 构建 |
+
+图标栅格器 `SvgRaster.java` 与 Android 端共用 `SvgPathParser`，保证 PNG 与 APK 内 `IconView` 绘制的路径完全一致；
+`tests/test_ui_assets.py` 与 `tests/java/org/itv/ui/SvgPathParserTest.java` 校验二者同源。
 
 ## 密钥（仅测试用途，非生产密钥）
 
@@ -49,7 +61,8 @@ GitHub push protection 会拦截裸私钥文件，因此私有 PEM 以 base64（
 | 命令 | 内容 |
 |------|------|
 | `python3 -m unittest discover -s tests -p 'test_*.py'` | Python 主机工具测试（合成夹具） |
-| `bash scripts/run_java_tests.sh` | JUnit 4 跑 Capability 核心 / OtaRules / StoreCrypto + JaCoCo 行覆盖（阈值 70%） |
+| `bash scripts/run_java_tests.sh` | JUnit 4 跑 Capability 核心 / OtaRules / StoreCrypto / SvgPathParser + JaCoCo 行覆盖（阈值 70%） |
+| `python3 scripts/render_preview.py` | 生成 UI 渲染预览（HTML 1:1 复刻 + 16 张 1920×1080 截图 + overview）；不参与门禁 |
 | `itv_lint.py` | targetSdk 28、minSdk、无 androidx、无 VectorDrawable、无 TODO、HOME 唯一、无自带字体 |
 | `itv_soc_purity.py` | 业务代码零 SoC 字符串（白名单仅 `itv_fallback_hooks.json`）；device 每 SoC ≤300 行 |
 | `itv_sizegate.py` | APK 体积 / 包数 / 镜像预算 / 预装数 / 服务数 / patch 文件数 / 代码行数 |
