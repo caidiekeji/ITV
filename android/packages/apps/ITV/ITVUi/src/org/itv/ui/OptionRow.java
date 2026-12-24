@@ -15,7 +15,7 @@ public final class OptionRow extends LinearLayout {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setFocusable(true);
-        setFocusableInTouchMode(false);
+        setFocusableInTouchMode(true);
         setPadding(Itv.dp(c, 20), Itv.dp(c, 14), Itv.dp(c, 20), Itv.dp(c, 14));
         setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, c));
 

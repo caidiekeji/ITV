@@ -71,10 +71,18 @@ def parse_focus_texts(xml):
     return out
 
 
-def ui_focus_texts(emu):
-    emu.adb_sh(["shell", "uiautomator", "dump", "/sdcard/itv_focus.xml"], timeout=60)
-    rc, xml = emu.adb_sh(["shell", "cat", "/sdcard/itv_focus.xml"], timeout=30)
-    return parse_focus_texts(xml)
+def ui_focus_texts(emu, attempts=3):
+    """Dump the view hierarchy and return (focused_texts, raw_dump_output). uiautomator needs an
+    idle frame, so retry a few times while the launcher's reveal animation settles."""
+    out = ""
+    for i in range(attempts):
+        rc, out = emu.adb_sh(["shell", "uiautomator", "dump", "/sdcard/itv_focus.xml"], timeout=60)
+        rc, xml = emu.adb_sh(["shell", "cat", "/sdcard/itv_focus.xml"], timeout=30)
+        texts = parse_focus_texts(xml)
+        if texts:
+            return texts, out.strip()[:200]
+        time.sleep(2)
+    return [], (out or "").strip()[:200]
 
 
 class EmuError(Exception):
@@ -444,11 +452,12 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         # 8b) the home screen opens with a visible focused item (cold-start default focus).
         # The first CI run of the scale-based focus shipped a home where nothing was focused until
         # the first key press; the screenshot alone looked fine, so assert the focused node.
-        focused = ui_focus_texts(emu)
+        focused, dump_out = ui_focus_texts(emu)
         result["home_focus"] = focused
+        result["home_focus_dump"] = dump_out
         ok_focus = any(t.split(":", 1)[-1] in HOME_FOCUS_TEXTS for t in focused)
         check("home_default_focus", ok_focus,
-              "focused: %s" % (focused if focused else "none"))
+              "focused: %s" % (focused if focused else "none (dump: %s)" % (dump_out or "empty")))
 
         # 9) real screenshots from the booted image: right app in front, and not a blank frame
         shots_dir = out / "screenshots"

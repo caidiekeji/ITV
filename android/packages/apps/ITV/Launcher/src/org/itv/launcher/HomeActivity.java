@@ -312,7 +312,7 @@ public final class HomeActivity extends Activity {
         sllp.leftMargin = Itv.dp(this, 8);
         sourceChip.addView(sourceLabel, sllp);
         sourceChip.setFocusable(true);
-        sourceChip.setFocusableInTouchMode(false);
+        sourceChip.setFocusableInTouchMode(true);
         sourceChip.setClickable(true);
         sourceChip.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -432,17 +432,20 @@ public final class HomeActivity extends Activity {
             }
             return;
         }
-        if (!target.requestFocus()) {
-            // The shelf may not be measured yet in the same frame: retry once after the next layout.
-            final View retry = target;
-            retry.post(new Runnable() {
+        final View retry = target;
+        if (!retry.requestFocus()) {
+            // Not attached/measured in this frame: retry after the next layout and once more after
+            // 150ms (covers a window that is still gaining focus during cold boot).
+            Runnable again = new Runnable() {
                 @Override
                 public void run() {
                     if (!isInHome(getCurrentFocus())) {
                         retry.requestFocus();
                     }
                 }
-            });
+            };
+            retry.post(again);
+            retry.postDelayed(again, 150);
         }
     }
 

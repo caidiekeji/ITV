@@ -27,7 +27,7 @@ public final class SettingRow extends LinearLayout {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setFocusable(true);
-        setFocusableInTouchMode(false);
+        setFocusableInTouchMode(true);
         setPadding(Itv.dp(c, 20), Itv.dp(c, 12), Itv.dp(c, 16), Itv.dp(c, 12));
         setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, c));
 

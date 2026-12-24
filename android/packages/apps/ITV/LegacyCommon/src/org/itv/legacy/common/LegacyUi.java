@@ -75,7 +75,7 @@ public final class LegacyUi {
         int p = dp(c, 14);
         r.setPadding(p, p, p, p);
         r.setFocusable(true);
-        r.setFocusableInTouchMode(false);
+        r.setFocusableInTouchMode(true);
         r.setBackground(bg(CARD, 10, c));
         final Context ctx = c;
         final LinearLayout self = r;

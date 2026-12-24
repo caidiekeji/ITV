@@ -41,7 +41,7 @@ public final class FocusFrame extends FrameLayout {
     public void bind(final View child) {
         this.target = child;
         child.setFocusable(true);
-        child.setFocusableInTouchMode(false);
+        child.setFocusableInTouchMode(true);
         final OnFocusChangeListener prev = child.getOnFocusChangeListener();
         child.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override

@@ -95,7 +95,7 @@ public final class SourceActivity extends Activity {
             final String label = String.valueOf(inputs.get(i).get("label"));
             TextView row = Itv.text(this, label, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, false);
             row.setFocusable(true);
-            row.setFocusableInTouchMode(false);
+            row.setFocusableInTouchMode(true);
             row.setPadding(Itv.dp(this, 24), Itv.dp(this, 16), Itv.dp(this, 24), Itv.dp(this, 16));
             row.setBackground(Itv.roundRect(Itv.COLOR_CARD, 12, this));
             row.setOnFocusChangeListener(new View.OnFocusChangeListener() {

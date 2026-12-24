@@ -60,7 +60,7 @@ public final class LegacySource21 {
                     LegacyUi.dp(activity, 20), LegacyUi.dp(activity, 14));
             row.setBackground(LegacyUi.bg(LegacyUi.CARD, 10, activity));
             row.setFocusable(true);
-            row.setFocusableInTouchMode(false);
+            row.setFocusableInTouchMode(true);
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override

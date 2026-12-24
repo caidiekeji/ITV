@@ -43,7 +43,7 @@ public final class Launcher4Activity extends Activity {
         source.setPadding(LegacyUi.dp(this, 18), LegacyUi.dp(this, 12), LegacyUi.dp(this, 18), LegacyUi.dp(this, 12));
         source.setBackground(LegacyUi.bg(LegacyUi.CARD, 10, this));
         source.setFocusable(true);
-        source.setFocusableInTouchMode(false);
+        source.setFocusableInTouchMode(true);
         source.setClickable(true);
         source.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -59,7 +59,7 @@ public final class Launcher4Activity extends Activity {
         settings.setPadding(LegacyUi.dp(this, 18), LegacyUi.dp(this, 12), LegacyUi.dp(this, 18), LegacyUi.dp(this, 12));
         settings.setBackground(LegacyUi.bg(LegacyUi.CARD, 10, this));
         settings.setFocusable(true);
-        settings.setFocusableInTouchMode(false);
+        settings.setFocusableInTouchMode(true);
         settings.setClickable(true);
         settings.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -106,7 +106,7 @@ public final class Launcher4Activity extends Activity {
             cell.setPadding(LegacyUi.dp(this, 6), LegacyUi.dp(this, 10), LegacyUi.dp(this, 6), LegacyUi.dp(this, 10));
             cell.setBackground(LegacyUi.bg(LegacyUi.CARD, 10, this));
             cell.setFocusable(true);
-            cell.setFocusableInTouchMode(false);
+            cell.setFocusableInTouchMode(true);
             cell.setClickable(true);
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override

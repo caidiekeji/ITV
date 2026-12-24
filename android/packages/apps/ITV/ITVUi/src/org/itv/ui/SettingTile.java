@@ -24,7 +24,7 @@ public final class SettingTile extends LinearLayout {
         setOrientation(LinearLayout.HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setFocusable(true);
-        setFocusableInTouchMode(false);
+        setFocusableInTouchMode(true);
         setMinimumHeight(Itv.dp(c, 96));
         setPadding(Itv.dp(c, 20), Itv.dp(c, 18), Itv.dp(c, 20), Itv.dp(c, 18));
         setBackground(Itv.roundRect(Itv.COLOR_CARD, 16, c));

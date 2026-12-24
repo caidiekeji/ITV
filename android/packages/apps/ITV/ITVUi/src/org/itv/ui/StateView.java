@@ -71,7 +71,7 @@ public final class StateView extends FrameLayout {
             // dark label on accent = 5.9:1; focused swaps to light fill + dark label = 17.9:1
             final TextView btn = Itv.text(getContext(), retryLabel == null ? "重试" : retryLabel, Itv.SP_SUBTITLE, Itv.COLOR_BG, true);
             btn.setFocusable(true);
-            btn.setFocusableInTouchMode(false);
+            btn.setFocusableInTouchMode(true);
             btn.setPadding(Itv.dp(getContext(), 24), Itv.dp(getContext(), 12), Itv.dp(getContext(), 24), Itv.dp(getContext(), 12));
             btn.setBackground(Itv.roundRect(Itv.COLOR_ACCENT, 12, getContext()));
             btn.setOnClickListener(retry);
