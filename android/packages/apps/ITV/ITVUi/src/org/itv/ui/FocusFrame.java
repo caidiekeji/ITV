@@ -40,6 +40,7 @@ public final class FocusFrame extends FrameLayout {
 
     public void bind(final View child) {
         this.target = child;
+        Itv.noFocusHighlight(child);
         child.setFocusable(true);
         child.setFocusableInTouchMode(true);
         final OnFocusChangeListener prev = child.getOnFocusChangeListener();

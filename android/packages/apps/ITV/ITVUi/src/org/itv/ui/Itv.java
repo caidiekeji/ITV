@@ -259,11 +259,23 @@ public final class Itv {
     }
 
     /**
+     * API 26+ paints a rectangular default focus highlight over any focused View; every ITV
+     * focusable already draws its own rounded glass focus state, so that system highlight is
+     * switched off (it would square off the 16-20dp corners on device).
+     */
+    public static void noFocusHighlight(View v) {
+        if (v != null && android.os.Build.VERSION.SDK_INT >= 26) {
+            v.setDefaultFocusHighlightEnabled(false);
+        }
+    }
+
+    /**
      * Focus feedback for self-managed focusables (rows, tiles, chips, buttons): scale + lift, no
      * outline. 180ms FastOutSlowIn (Material "standard" easing, the decelerated landing reads as
      * "the focused card came closer to the viewer").
      */
     public static void focusScale(View v, boolean focused, float scale) {
+        noFocusHighlight(v);
         float s = focused ? scale : 1f;
         float lift = focused ? dp(v.getContext(), FOCUS_LIFT_DP) : 0f;
         if (!motionEnabled(v.getContext())) {

@@ -34,6 +34,7 @@ public final class AppIconView extends LinearLayout {
         super(c);
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
+        Itv.noFocusHighlight(this);
         setFocusable(true);
         setFocusableInTouchMode(true);
         setPadding(Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6));
