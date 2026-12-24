@@ -75,6 +75,15 @@ CI 在 ubuntu-latest 上开 KVM、装 `emulator` + `platform-tools` + API 28 系
 | 断言 | 18/18 PASS（`design/preview/real/boot-verify.json`） |
 | 真机截图 | 8 张，逐张校验前台 Activity 与期望包一致、PNG 非空（`design/preview/real/real-*.png`） |
 
+已发布的 Release [v5.0.0](https://github.com/caidiekeji/ITV/releases/tag/v5.0.0)（tag 指向同一 commit `291e347`，tag CI run 51651909006 success）共 20 个资产，
+其中镜像为 `itv-5.0.0-x86_64-user-system.img.gz`（588,221,593 B，`.img` 2,686,451,712 B，`.img.gz` sha256 `65e6d96019f76ae4c80134ed3d659fbf18e35ed11c2e8eddd78572a70b45e820`），
+另含 `itv-5.0.0-image-manifest.json`（`.img` sha256 `6d2d3d0ec4999faad526319087427fa4e510f789ae58773d68bf562989479dd0`）、
+`itv-5.0.0-image-CHANGELOG.md`、`itv-5.0.0-image-FLASH.txt`、`SHA256SUMS.txt` 与 8 张 `real-*.png`。
+
+**每次构建的镜像 sha256 不同**：`debugfs` 写入的 inode 时间戳与 ext4 超级块/位图时间戳取当前时间，同一 commit 两次 CI 构建（main run `3698250d…`、tag run `6d2d3d0e…`；本地连跑两次 `56beedc8…` / `052c8067…`）字节不相同。
+镜像内文件内容一致（12 个注入文件回读 sha256 与构建产物一致、`e2fsck -fn` 干净、SELinux 标签与目录权限逐项校验），**校验镜像请以同一次运行随附的 manifest / `SHA256SUMS.txt` 为准**。
+字节级可复现需在 `debugfs` 写入后用 `set_inode_field`/`set_super_value` 固定 ctime/mtime/wtime 等时间字段，当前未做，列为遗留项。
+
 真实启动暴露并已修复的两个问题（预览与单测都发现不了，只有真机跑起来才会出现）：
 
 1. **SELinux 未标注**：debugfs 写入的 inode 没有 `security.selinux` xattr，enforcing 的 Android 把它们当 `u:object_r:unlabeled:s0`，

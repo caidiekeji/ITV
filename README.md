@@ -17,7 +17,7 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 | 主机侧工具 | ✅ itv-probe / route / compat / repack / ota-pack / flash / diag / sizegate / packaging / bringup |
 | device/itv 四家 21 个 SoC 配置层 + template + common | ✅ 已生成（**参考配置，未在真机验证**） |
 | OTA 包（kind=app） | ✅ 签名并自校验；设备端恢复需系统签名/真机验证 |
-| 完整系统镜像（AOSP API 28 x86_64 底座 + ITV 全套件 + 开机动画） | ✅ CI 每次构建都产出 `itv-5.0.0-x86_64-user-system.img`（raw GPT/ext4 system 分区，2,686,451,712 B，约 561MB gz，随 Release 发布）；e2fsck 干净、12 项注入文件回读 sha256、19 个新建目录/文件回读 SELinux 标签 `u:object_r:system_file:s0`；构建脚本 `android/tools/itv/image/itv_image.py` |
+| 完整系统镜像（AOSP API 28 x86_64 底座 + ITV 全套件 + 开机动画） | ✅ CI 每次构建都产出 `itv-5.0.0-x86_64-user-system.img`（raw GPT/ext4 system 分区，2,686,451,712 B，约 561MB gz）；[Release v5.0.0](https://github.com/caidiekeji/ITV/releases/tag/v5.0.0) 已随包发布 `itv-5.0.0-x86_64-user-system.img.gz` + image manifest/CHANGELOG/FLASH/SHA256SUMS；e2fsck 干净、12 项注入文件回读 sha256、19 个新建目录/文件回读 SELinux 标签 `u:object_r:system_file:s0`；构建脚本 `android/tools/itv/image/itv_image.py`（注意：镜像未做字节级可复现，sha256 以同次运行随附 manifest/`SHA256SUMS.txt` 为准） |
 | 镜像真实启动验证 + 真机截图 | ✅ CI 用 KVM 启动 Android 模拟器真实引导该镜像，18 项断言全过：`ro.itv.*` 属性、7 个系统包、单一 HOME、注入文件哈希、SELinux 标签与 0 条 avc denied、置备完成、逐个打开 8 个 ITV 页面且无崩溃/无弹窗/截图非空；真机截图在 `design/preview/real/real-*.png` |
 | 厂商 BSP 整机镜像（21 SoC：bootloader/dtb/kernel + system） | ❌ 未构建：需厂商 BSP 源码树；`device/itv` 21 份配置 + `out/image/profiles/*.json` 为通道 D 产物契约 |
 | 真机刷机 / 断电 50 次 / 实机性能 | ❌ 未验证（CI 无真机；仅模拟器启动验证） |
