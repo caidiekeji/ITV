@@ -1,7 +1,9 @@
 package org.itv.capability.android;
 
 import android.app.Activity;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.provider.Settings;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.view.Display;
@@ -54,13 +56,40 @@ public final class ItvRuntime {
         this.registry = AndroidCapabilities.createRegistry();
     }
 
+    /** Secure setting system_server reads to decide whether to show the immersive-mode cling. */
+    private static final String KEY_IMMERSIVE_CONFIRMATIONS = "immersive_mode_confirmations";
+    private static boolean immersiveConfirmed;
+
     public static synchronized ItvRuntime init(Context ctx) {
         if (instance == null) {
             instance = new ItvRuntime(ctx);
         } else {
             instance = new ItvRuntime(ctx);
         }
+        confirmImmersiveMode(ctx);
         return instance;
+    }
+
+    /**
+     * The ITV shell is always fullscreen. AOSP's first-run "Viewing full screen — GOT IT" cling
+     * (ImmersiveModeConfirmation) pops up over the home screen on devices that report a navigation
+     * bar, takes window focus and leaves the launcher without any focused item until the user
+     * presses OK. Record the confirmation up front as the OS itself — it runs as a privileged app
+     * with WRITE_SECURE_SETTINGS; builds without that grant silently keep the stock prompt.
+     */
+    private static void confirmImmersiveMode(Context ctx) {
+        if (immersiveConfirmed) {
+            return;
+        }
+        immersiveConfirmed = true;
+        try {
+            ContentResolver cr = ctx.getApplicationContext().getContentResolver();
+            if (!"confirmed".equals(Settings.Secure.getString(cr, KEY_IMMERSIVE_CONFIRMATIONS))) {
+                Settings.Secure.putString(cr, KEY_IMMERSIVE_CONFIRMATIONS, "confirmed");
+            }
+        } catch (Throwable ignored) {
+            // not privileged (e.g. a sideloaded debug APK): stock system prompt remains
+        }
     }
 
     public static synchronized ItvRuntime get() {

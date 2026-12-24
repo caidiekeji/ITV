@@ -120,5 +120,31 @@ class BootAnimationTest(unittest.TestCase):
         self.assertIn("device/itv/common/bootanimation/bootanimation.zip:$(TARGET_COPY_OUT_SYSTEM)/media/bootanimation.zip", mk)
 
 
+class PrivilegedPermissionTest(unittest.TestCase):
+    """itv-image generates privapp-permissions-itv.xml from the manifests; every ITV app that boots
+    ItvRuntime (which pre-confirms immersive mode so the AOSP fullscreen cling cannot steal the
+    home screen's focus) must declare WRITE_SECURE_SETTINGS."""
+
+    def test_runtime_users_declare_write_secure_settings(self):
+        users = []
+        for manifest in sorted(APPS_ROOT.glob("*/AndroidManifest.xml")):
+            java = "".join(src.read_text(encoding="utf-8", errors="replace")
+                           for src in (manifest.parent / "src").rglob("*.java")) if (manifest.parent / "src").exists() else ""
+            if "ItvRuntime.init(" in java:
+                users.append(manifest)
+                self.assertIn("android.permission.WRITE_SECURE_SETTINGS", manifest.read_text(encoding="utf-8"),
+                              "%s calls ItvRuntime.init but lacks WRITE_SECURE_SETTINGS" % manifest.parent.name)
+        self.assertGreaterEqual(len(users), 7, "expected the 7 main ITV apps to boot ItvRuntime")
+
+    def test_runtime_preconfirms_immersive_mode(self):
+        rt = (APPS_ROOT / "Capability" / "src" / "org" / "itv" / "capability" / "android" / "ItvRuntime.java").read_text(encoding="utf-8")
+        self.assertIn('"immersive_mode_confirmations"', rt)
+        self.assertIn('Settings.Secure.putString(cr, KEY_IMMERSIVE_CONFIRMATIONS, "confirmed")', rt)
+        home = (APPS_ROOT / "Launcher" / "src" / "org" / "itv" / "launcher" / "HomeActivity.java").read_text(encoding="utf-8")
+        self.assertIn("ItvRuntime.init(this)", home)
+        # default focus is only accepted when it landed inside the current home hierarchy
+        self.assertIn("isInHome(getCurrentFocus())", home)
+
+
 if __name__ == "__main__":
     unittest.main()

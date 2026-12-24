@@ -58,7 +58,7 @@ CI 在 ubuntu-latest 上开 KVM、装 `emulator` + `platform-tools` + API 28 系
 | `selinux_labels` | `ls -Zd` 检查注入的目录/文件全部是 `u:object_r:system_file:s0`，无 `unlabeled` |
 | `no_selinux_denials` / `no_selinux_denials_after_launch` | logcat 无涉及 ITV / unlabeled 的 `avc: denied`（启动前 + 逐个打开应用后） |
 | `device_provisioned` | 首启置备已完成（`device_provisioned=1`） |
-| `launcher_process_alive` / `home_default_focus` | 桌面进程存活；`uiautomator dump` 的焦点节点文本是桌面首行某个入口（升级/商店/设置/维护/诊断/向导/全部应用）——防"冷启动首屏没有可见焦点"回归 |
+| `launcher_process_alive` / `home_default_focus` | 桌面进程存活；`uiautomator dump` 的焦点节点文本是桌面首行某个入口（升级/商店/设置/维护/诊断/向导/全部应用）——防"冷启动首屏没有可见焦点"回归；它同时证明系统全屏提示（ImmersiveModeConfirmation）没有盖住桌面 |
 | `launcher_process_alive` | 桌面进程存活 |
 | `screenshots_captured` | 真机截图 8 张：桌面 / 桌面焦点下移 / 设置 / 商店 / 升级 / 诊断 / 维护 / 首启 |
 | `screens_show_expected_app` | 每张截图的前台 Activity 都是期望的 `org.itv.*` 页面（`am start` 真打开了） |
