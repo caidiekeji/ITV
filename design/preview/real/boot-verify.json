@@ -1,10 +1,10 @@
 {
   "tool": "itv-emu-verify",
   "image": "itv-5.0.0-x86_64-user-system.img",
-  "image_sha256": "3698250dd3897ea52590f5b28fd71d7df25a30486845e72519948a655844eb72",
+  "image_sha256": "39fbaa79b39e5385caf5f3759929b3b46cd9ceb018248f4d9c6eb1bfc71aba95",
   "sdk_image": "system-images;android-28;default;x86_64",
   "avd": "itv_ci",
-  "started_at": "2026-12-24T19:06:14Z",
+  "started_at": "2026-12-24T20:20:25Z",
   "checks": [
     {
       "name": "build_props",
@@ -44,7 +44,7 @@
     {
       "name": "launcher_apk_in_image",
       "ok": true,
-      "detail": "device=a2ab31cc9e9c23d2"
+      "detail": "device=ff448ff0c6e1ae92"
     },
     {
       "name": "selinux_labels",
@@ -64,7 +64,12 @@
     {
       "name": "launcher_process_alive",
       "ok": true,
-      "detail": "pid=2601"
+      "detail": "pid=2628"
+    },
+    {
+      "name": "home_default_focus",
+      "ok": true,
+      "detail": "focused: ['LinearLayout:升级']"
     },
     {
       "name": "screenshots_captured",
@@ -102,65 +107,65 @@
       "file": "screenshots/real-01-home.png",
       "activity": "org.itv.launcher/.HomeActivity",
       "expect_package": "org.itv.launcher",
-      "size": 179261,
+      "size": 223807,
       "blank": false,
       "stats": {
-        "non_dark": 0.1772,
-        "colors": 478
+        "non_dark": 0.1385,
+        "colors": 564
       }
     },
     {
       "file": "screenshots/real-02-home-focus.png",
       "activity": "org.itv.launcher/.HomeActivity",
       "expect_package": "org.itv.launcher",
-      "size": 179031,
+      "size": 223532,
       "blank": false,
       "stats": {
-        "non_dark": 0.2246,
-        "colors": 478
+        "non_dark": 0.1514,
+        "colors": 566
       }
     },
     {
       "file": "screenshots/real-03-settings.png",
       "activity": "org.itv.settings/.SettingsActivity",
       "expect_package": "org.itv.settings",
-      "size": 84487,
+      "size": 85306,
       "blank": false,
       "stats": {
-        "non_dark": 0.0632,
-        "colors": 91
+        "non_dark": 0.0676,
+        "colors": 97
       }
     },
     {
       "file": "screenshots/real-04-store.png",
       "activity": "org.itv.store/.StoreActivity",
       "expect_package": "org.itv.store",
-      "size": 66040,
+      "size": 64817,
       "blank": false,
       "stats": {
-        "non_dark": 0.012,
-        "colors": 45
+        "non_dark": 0.0902,
+        "colors": 71
       }
     },
     {
       "file": "screenshots/real-05-ota.png",
       "activity": "org.itv.ota/.OtaActivity",
       "expect_package": "org.itv.ota",
-      "size": 111856,
+      "size": 112077,
       "blank": false,
       "stats": {
-        "non_dark": 0.0898,
-        "colors": 81
+        "non_dark": 0.0913,
+        "colors": 76
       }
     },
     {
       "file": "screenshots/real-06-diag.png",
       "activity": "org.itv.diag/.DiagActivity",
       "expect_package": "org.itv.diag",
-      "size": 90082,
+      "size": 89921,
       "blank": false,
       "stats": {
-        "non_dark": 0.0873,
+        "non_dark": 0.0889,
         "colors": 75
       }
     },
@@ -168,32 +173,36 @@
       "file": "screenshots/real-07-maintainer.png",
       "activity": "org.itv.maintainer/.MainActivity",
       "expect_package": "org.itv.maintainer",
-      "size": 106354,
+      "size": 105453,
       "blank": false,
       "stats": {
-        "non_dark": 0.0889,
-        "colors": 80
+        "non_dark": 0.0904,
+        "colors": 77
       }
     },
     {
       "file": "screenshots/real-08-setup.png",
       "activity": "org.itv.setup/.SetupActivity",
       "expect_package": "org.itv.setup",
-      "size": 68048,
+      "size": 66886,
       "blank": false,
       "stats": {
-        "non_dark": 0.087,
-        "colors": 76
+        "non_dark": 0.0885,
+        "colors": 77
       }
     }
   ],
   "emulator_cmd": "/home/runner/work/ITV/ITV/.sdk/emulator/emulator -avd itv_ci -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 -wipe-data",
-  "boot_seconds": 36.8,
+  "boot_seconds": 36.9,
+  "home_focus": [
+    "LinearLayout:升级"
+  ],
+  "home_focus_dump": "UI hierchary dumped to: /sdcard/itv_focus.xml",
   "device": {
     "fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:9/PSR1.180720.012/4923214:userdebug/test-keys",
     "abi": "x86_64",
     "model": "Android SDK built for x86_64"
   },
   "ok": true,
-  "finished_at": "2026-12-24T19:07:31Z"
+  "finished_at": "2026-12-24T20:21:50Z"
 }
