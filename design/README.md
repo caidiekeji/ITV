@@ -63,6 +63,13 @@ Android 模拟器无法启动，所以用与 Java 代码相同的令牌、dp/sp 
 python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/*.png + overview.png
 ```
 
+### 真机截图（`design/preview/real/`）
+
+`design/preview/real/real-01-home.png … real-08-setup.png` 是 CI 把构建出的系统镜像在 Android 模拟器里
+**真实启动后**用 `screencap` 截的（不是 HTML 复刻）：桌面 / 桌面焦点下移 / 设置 / 商店 / 升级 / 诊断 / 维护 / 首启向导，
+同目录 `boot-verify.json` 是这一次启动的全部 18 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
+与 HTML 预览的示意值不同属正常。
+
 ## 开机动画
 
 见 `design/bootanim/README.md`：1920×1080 @30fps，54 帧 = 1.80s（PRD FR-14 ≤2s），

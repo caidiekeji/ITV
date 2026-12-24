@@ -66,6 +66,26 @@ CI 在 ubuntu-latest 上开 KVM、装 `emulator` + `platform-tools` + API 28 系
 
 结果写入 `out/image/boot-verify.json`，截图在 `out/image/screenshots/real-*.png`。
 
+## 实测（CI run 51649306704，commit 291e347）
+
+| 项 | 值 |
+|---|---|
+| 镜像 | `itv-5.0.0-x86_64-user-system.img`，2,686,451,712 B，sha256 `3698250dd3897ea5…`（`.img.gz` sha256 `10cbd43f694d0d5f…`） |
+| 模拟器冷启动 | `boot_seconds=36.8`（`-wipe-data`，1920×1080/240dpi，KVM + swiftshader_indirect） |
+| 断言 | 18/18 PASS（`design/preview/real/boot-verify.json`） |
+| 真机截图 | 8 张，逐张校验前台 Activity 与期望包一致、PNG 非空（`design/preview/real/real-*.png`） |
+
+真实启动暴露并已修复的两个问题（预览与单测都发现不了，只有真机跑起来才会出现）：
+
+1. **SELinux 未标注**：debugfs 写入的 inode 没有 `security.selinux` xattr，enforcing 的 Android 把它们当 `u:object_r:unlabeled:s0`，
+   `priv_app` 连目录都 search 不了（avc denied），`AssetManager.addAssetPath` 失败 → `Resources` 为 null →
+   每个 ITV 应用一启动就 `NullPointerException`（截图只剩系统「keeps stopping」弹窗）。修复：每个新建目录/文件写入与基底一致的
+   `u:object_r:system_file:s0`（带结尾 NUL）并 `ea_get` 回读（`E_LABEL`）。
+2. **首启向导只画出一行标题**：`Itv.spacer` 的高度只写在 LayoutParams 里，`SettingRow.addSpaced` 又把 LayoutParams 换成
+   `WRAP_CONTENT`；普通 `View` 在 `AT_MOST` 下会把自己量成「全部剩余高度」，于是 `SetupActivity` 的 `MATCH_PARENT` 列里
+   spacer 吃掉整屏、后面的内容全被裁掉（Diag/Maintainer 的 ScrollView 里则是 spacer 塌成 0 高）。修复：高度放进
+   `onMeasure`（`setMeasuredDimension(..., dp(heightDp))`）。这一条由 `screenshots_not_blank` 断言抓到。
+
 ## 边界（如实）
 
 - 这是 **x86_64 参考镜像**：用于证明 ITV OS 系统层（应用 + 配置 + 开机动画）能组成一个真实可启动的 Android 系统。
