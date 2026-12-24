@@ -119,6 +119,7 @@ public final class SettingRow extends LinearLayout {
     public static LinearLayout container(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
+        Itv.allowOverflow(l);
         return l;
     }
 

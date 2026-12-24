@@ -328,5 +328,19 @@ public final class Itv {
         int px = Math.round(dm.widthPixels * percent / 100f);
         int py = Math.round(dm.heightPixels * percent / 100f);
         root.setPadding(px, py, px, py);
+        allowOverflow(root);
+    }
+
+    /**
+     * Focused targets scale up (1.02-1.10x) and must overdraw their layout box. A ViewGroup
+     * clips children to its padded content box by default (clipToPadding), which sliced the
+     * rounded corners and side highlights off the focused glass at the container's inner edge;
+     * every container on a focus path turns both clips off.
+     */
+    public static void allowOverflow(View v) {
+        if (v instanceof ViewGroup) {
+            ((ViewGroup) v).setClipChildren(false);
+            ((ViewGroup) v).setClipToPadding(false);
+        }
     }
 }

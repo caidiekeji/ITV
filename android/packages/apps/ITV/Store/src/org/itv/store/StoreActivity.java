@@ -138,8 +138,8 @@ public final class StoreActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
-        col.setClipChildren(false);
-        sv.setClipChildren(false);
+        Itv.allowOverflow(col);
+        Itv.allowOverflow(sv);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -284,8 +284,8 @@ public final class StoreActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
-        col.setClipChildren(false);
-        sv.setClipChildren(false);
+        Itv.allowOverflow(col);
+        Itv.allowOverflow(sv);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));

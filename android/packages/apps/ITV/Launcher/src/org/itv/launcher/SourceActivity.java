@@ -65,6 +65,7 @@ public final class SourceActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         setContentView(root);
+        Itv.allowOverflow(root);
         osd = Osd.attach(this);
         showInputList();
     }
@@ -85,7 +86,7 @@ public final class SourceActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setClipChildren(false);
+        Itv.allowOverflow(col);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 36), Itv.dp(this, 48), Itv.dp(this, 36));
         TextView title = Itv.text(this, "选择信号源", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         col.addView(title);

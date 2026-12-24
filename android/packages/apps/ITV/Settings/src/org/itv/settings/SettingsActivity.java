@@ -40,10 +40,10 @@ public final class SettingsActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
         sv.setVerticalScrollBarEnabled(false);
-        sv.setClipChildren(false);
+        Itv.allowOverflow(sv);
         sv.setClipToPadding(false);
         LinearLayout col = SettingRow.container(this);
-        col.setClipChildren(false);
+        Itv.allowOverflow(col);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 32), Itv.dp(this, 48), Itv.dp(this, 32));
 
         LinearLayout title = Itv.titleRow(this, "gear", "设置");
@@ -59,7 +59,7 @@ public final class SettingsActivity extends Activity {
             if (i % 2 == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setClipChildren(false);
+                Itv.allowOverflow(row);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 rlp.bottomMargin = Itv.dp(this, 16);

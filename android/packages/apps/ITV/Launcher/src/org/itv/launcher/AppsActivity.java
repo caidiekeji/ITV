@@ -28,7 +28,7 @@ public final class AppsActivity extends Activity {
         Itv.ambient(sv);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setClipChildren(false);
+        Itv.allowOverflow(grid);
         grid.setPadding(Itv.dp(this, 48), Itv.dp(this, 24), Itv.dp(this, 48), Itv.dp(this, 24));
 
         LinearLayout title = Itv.titleRow(this, "apps", "全部应用");
@@ -44,7 +44,7 @@ public final class AppsActivity extends Activity {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setFocusable(false);
-                row.setClipChildren(false);
+                Itv.allowOverflow(row);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 rlp.bottomMargin = Itv.dp(this, 12);

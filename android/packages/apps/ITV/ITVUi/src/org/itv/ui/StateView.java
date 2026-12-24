@@ -17,6 +17,7 @@ public final class StateView extends FrameLayout {
     public StateView(Context c) {
         super(c);
         Itv.ambient(this);
+        Itv.allowOverflow(this);
     }
 
     private LinearLayout ensureCenter() {
@@ -26,6 +27,7 @@ public final class StateView extends FrameLayout {
         center = new LinearLayout(getContext());
         center.setOrientation(LinearLayout.VERTICAL);
         center.setGravity(Gravity.CENTER);
+        Itv.allowOverflow(center);
         addView(center, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         return center;
     }

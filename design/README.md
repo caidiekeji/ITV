@@ -100,7 +100,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 
 ### 对比度（`tests/test_ui_contrast.py`，按最亮环境光像素实算）
 
-模型：在 1920×1080 画布上按 `Itv.ambient()` 的实际径向衰减逐点求最亮像素（靛斑左上角 → `rgb(22,35,76)`，L=0.0189），再叠加白纱 14% 玻璃或 40% 强调色焦点玻璃后计算 WCAG 对比度：
+模型：在 1920×1080 画布上按 `Itv.ambient()` 的实际径向衰减逐点求最亮像素（靛斑左上角 → `rgb(22,35,76)`，L=0.0189），再叠加白纱 14% 玻璃，或直接叠 40% 强调色焦点玻璃（`Itv.glass(focused=true)` 是强调色 40%→26% 渐变直接盖在环境光上、不叠白纱）后计算 WCAG 对比度：
 
 | 组合 | 对比度 | 要求 |
 |------|--------|------|
@@ -108,7 +108,8 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 | TEXT / TEXT2 落在玻璃顶面（最亮处） | 9.06 / 4.92 | ≥ 4.5 |
 | TEXT2 落在玻璃底面 | 6.79 | ≥ 4.5 |
 | 强调色图标落在图标井（玻璃顶 + 22% 墨） | 3.71 | ≥ 3.0 |
-| 焦点玻璃上 TEXT / TEXT_ON_FOCUS | 5.77 / 5.07 | ≥ 4.5 |
+| 焦点玻璃（顶停靠点最亮处）上 TEXT / TEXT_ON_FOCUS | 7.50 / 6.59 | ≥ 4.5 |
+| 焦点玻璃上未提亮的 TEXT2 | 4.07（故焦点态次文切到 TEXT_ON_FOCUS） | 说明 |
 | 染色玻璃海报 标题（顶/底/焦点） | 8.67 / 16.41 / 6.55 | ≥ 4.5 |
 | 海报类别胶囊白字 | ≥ 5.45 | ≥ 4.5 |
 | 主按钮深字 on 强调 `#3D8BFF` / 焦点白底深字 | 6.03 / 18.0 | ≥ 4.5 |
@@ -121,7 +122,7 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 - `SettingTile`：删除副标题（`SettingTile(c, icon, title)`），标题提到 20sp 粗体，圆角 20dp，图标井 + 强调色图标；`SettingsActivity.SECTIONS` 缩为 `{key, title, icon}`。
 - `SettingRow` / `OptionRow` / `AppIconView` / `StateView` / `Osd` / `HomeActivity` 信号源 chip / `SourceActivity` / `SetupActivity`：全部换成玻璃底，行/弹层/提示统一用 `Itv.glass`。
 - 首启向导第 1 步去掉两段长说明（"一套代码 · 四家 SoC…"标语与"硬件不支持…"免责句），只留标题 + 一句"5 步完成，约 1 分钟。"；系统升级页去掉"校验顺序：SHA-256 → 签名 →…"的开发者向说明行（校验仍照常执行，结果落在"最近结果"行）。
-- 焦点高光：API 26+ 系统会给聚焦视图叠一块**方形**默认焦点高亮（会把 16–20dp 圆角切成直角，上一版真机截图里焦点磁贴就是方形边），本轮用 `Itv.noFocusHighlight(view)`（`setDefaultFocusHighlightEnabled(false)`，`FocusFrame.bind` 与 `Itv.focusScale` 自动调用）关闭，焦点完全由圆角焦点玻璃承担。
+- 焦点圆角被裁真因与修复：上一版真机截图里焦点磁贴/行是方形边、左右高光边消失——不是玻璃画错了，而是焦点放大 1.02–1.06x 后超出布局盒的部分被父容器默认的 `clipToPadding=true` 在内容盒边界裁掉（圆角刚好落在被裁区域）。新增 `Itv.allowOverflow(view)`（`clipChildren=false` + `clipToPadding=false`），在 `SettingRow.container()`、`Itv.applyOverscan()` 以及各页面 sv/col/row/bar 上统一调用；同时用 `Itv.noFocusHighlight(view)` 关掉 API 26+ 平台的矩形默认焦点高亮（`FocusFrame.bind`、`Itv.focusScale`、`AppIconView` 构造里自动调用），焦点完全由圆角焦点玻璃承担。
 
 ## 上一轮 UI 修订（针对评审 5 条意见）
 

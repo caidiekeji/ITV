@@ -169,7 +169,7 @@ public final class HomeActivity extends Activity {
         sourceChip = null;
         home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setClipChildren(false);
+        Itv.allowOverflow(home);
         home.setPadding(Itv.dp(this, 24), Itv.dp(this, 8), Itv.dp(this, 24), Itv.dp(this, 8));
 
         home.addView(buildClockBar());
@@ -221,13 +221,13 @@ public final class HomeActivity extends Activity {
             // T3/T4 compact: 4-column grid of 80dp icons (no shelves).
             LinearLayout grid = new LinearLayout(this);
             grid.setOrientation(LinearLayout.VERTICAL);
-            grid.setClipChildren(false);
+            Itv.allowOverflow(grid);
             LinearLayout row = null;
             for (int i = 0; i < apps.size(); i++) {
                 if (i % 4 == 0) {
                     row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setClipChildren(false);
+                    Itv.allowOverflow(row);
                     grid.addView(row, new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                 }
@@ -271,6 +271,7 @@ public final class HomeActivity extends Activity {
 
     private View buildClockBar() {
         LinearLayout bar = new LinearLayout(this);
+        Itv.allowOverflow(bar);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
 

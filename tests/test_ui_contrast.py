@@ -5,8 +5,9 @@ Computed, not eyeballed: L = 0.2126R + 0.7152G + 0.0722B (sRGB linearised), rati
 The theme is translucent, so every pair is evaluated against the brightest backdrop pixel that the
 shipped ambient backdrop can actually produce: COLOR_BASE (#08080E) + the three radial blobs from
 Itv.ambient() (indigo / violet / teal, linear radial falloff over a 1920x1080 canvas).  On top of that
-pixel we composite the brightest glass layer (top 14% white) or the focused glass layer (40% accent
-over the glass top).  Mirrors Itv.java constants:
+pixel we composite the brightest glass layer (top 14% white) or the focused glass layer (the accent
+40% top of Itv.glass(focused=true), painted straight over the ambient — no white sheen).  Mirrors
+Itv.java constants:
 COLOR_BASE / AMBIENT_BLOB_* / COLOR_GLASS_TOP / COLOR_GLASS_FOCUS_TOP / COLOR_GLASS_SOFT /
 COLOR_TEXT2 = #B6B6C4 / COLOR_TEXT_ON_FOCUS = #E6E6F0.
 """
@@ -91,8 +92,9 @@ def glass_top(backdrop, fill=GLASS_TOP):
 
 
 def focus_glass(backdrop):
-    """TEXT_ON_FOCUS is specified for the focused top of the gradient (brightest focus pixel)."""
-    return over(FOCUS_TOP[:3], FOCUS_TOP[3], glass_top(backdrop))
+    """Itv.glass(focused=true) = accent-tinted gradient 40%->26% straight over the ambient backdrop;
+    TEXT_ON_FOCUS is specified for the top stop (the brightest focus pixel)."""
+    return over(FOCUS_TOP[:3], FOCUS_TOP[3], backdrop)
 
 
 class ContrastTest(unittest.TestCase):
