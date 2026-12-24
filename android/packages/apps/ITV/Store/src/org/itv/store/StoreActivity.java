@@ -253,7 +253,7 @@ public final class StoreActivity extends Activity {
     private RowList featuredRow(String title, List<StoreCatalog.App> apps) {
         RowList row = new RowList(this, title);
         for (final StoreCatalog.App a : apps) {
-            CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), Itv.tileColor(a.pkg), null);
+            CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), null, a.pkg);
             p.setClickable(true);
             p.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -261,7 +261,7 @@ public final class StoreActivity extends Activity {
                     showDetail(a);
                 }
             });
-            row.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, 20);
+            row.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, Itv.GRID_GAP_DP);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

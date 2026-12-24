@@ -41,6 +41,6 @@ Android 侧 Provider 实现（`org.itv.capability.android`）：
 | ITVMaintainerLegacy | org.itv.legacy.maintainer | 14 | Legacy 维护 |
 | ITVDiagLegacy | org.itv.legacy.diag | 14 | Legacy 诊断 |
 
-ITVUi（`org.itv.ui`）：`FocusFrame`（放大 + 抬升、无描边：卡片 1.10x / 整行 1.02x + 8dp 阴影）、`CardPoster`、`CardBanner`、`AppIconView`、
+ITVUi（`org.itv.ui`）：`FocusFrame`（tvOS 浮起放大：卡片/5:3 图标 1.08x + 12dp 阴影，焦点白细边由组件绘制）、`CardPoster`（256×144dp 16:9 纯色光场海报）、`CardBanner`、`AppIconView`（160×96dp 5:3 tvOS 图标，仅焦点浮现名称）、
 `RowList`、`SettingRow`、`OptionRow`、`StateView`（加载/空/错误/内容四态）、`Osd`、`NoSignalView`。
 资源全部程序化，不引用 `R`；图标为 PNG 多密度（48-192px），无 VectorDrawable。

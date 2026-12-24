@@ -35,22 +35,38 @@ SCALE = 1.5  # 240dpi TV => 1dp = 1.5px
 OVERSCAN_X = int(W * 0.05)  # 96px, matches Itv.applyOverscan(percent=5)
 OVERSCAN_Y = int(H * 0.05)  # 54px
 
-# Tokens == Itv.java constants (liquid-glass theme)
-BG = "#08080E"            # COLOR_BASE backdrop ink
+# Tokens == Itv.java constants (tvOS-inspired deep-space + Apple-style colour-field posters)
+BG = "#0B0D12"            # COLOR_BASE deep-space ink
 GLASS_SOFT = "rgba(0,0,0,0.22)"
 TEXT = "#F5F5F7"
-TEXT2 = "#B6B6C4"         # lifted so secondary text stays >= 4.5:1 on frosted glass
+TEXT2 = "#B6B6C4"
 ACCENT = "#3D8BFF"
 FOCUS = "#FFFFFF"
 ERROR = "#FF5A5A"
-BLOBS = [((61, 111, 255), 0.26, "14% 2%", "1200px 1100px"),
-         ((122, 61, 255), 0.20, "96% 20%", "1000px 950px"),
-         ((31, 182, 176), 0.16, "62% 106%", "1300px 1200px")]
-TILE_COLORS = [0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2A3F5A,
-               0xFF3F4A22, 0xFF502D2D, 0xFF1D4652, 0xFF45355B, 0xFF2F4B3A, 0xFF55462A]
+BLOBS = [((42, 76, 143), 0x24 / 255.0, "14% 2%", "1190px 1190px"),    # #242A4C8F
+         ((74, 52, 122), 0x1E / 255.0, "96% 20%", "998px 998px"),     # #1E4A347A
+         ((31, 94, 104), 0x1A / 255.0, "62% 106%", "1267px 1267px")]  # #1A1F5E68
 
-# Labels from res/values/strings.xml; modules that appear in the Launcher (own package excluded)
-# Same order as AppRepository.CURATED (the order the launcher falls back to before any usage).
+# Itv.PALETTES: (deep, mid, glow) RGB hex pairs, in exact order
+PALETTES = [
+    ("#16489E", "#2A6FDB", "#7CC2FF"),
+    ("#0B6447", "#118F67", "#6BE8B8"),
+    ("#2C3039", "#4D5563", "#B8C6DA"),
+    ("#853808", "#BA5A11", "#FFB663"),
+    ("#0A4E66", "#0E7594", "#62DEF5"),
+    ("#48207A", "#733EC2", "#C79BFF"),
+    ("#272C37", "#3E4759", "#A9BBD9"),
+]
+PAL_IDX = {
+    "org.itv.ota": 0, "org.itv.store": 1, "org.itv.settings": 2,
+    "org.itv.maintainer": 3, "org.itv.diag": 4, "org.itv.setup": 5,
+}
+GLYPH_FOR = {
+    "org.itv.ota": "upgrade", "org.itv.store": "bag", "org.itv.settings": "gear",
+    "org.itv.maintainer": "shield", "org.itv.diag": "pulse", "org.itv.setup": "sliders",
+}
+
+# Labels from res/values/strings.xml; same order as AppRepository.CURATED (cold-start frequent order).
 APPS = [
     ("升级", "Ota", "org.itv.ota", "ota"),
     ("商店", "Store", "org.itv.store", "store"),
@@ -60,13 +76,18 @@ APPS = [
     ("向导", "Setup", "org.itv.setup", "setup"),
 ]
 FOCUS_TEXT = "#E6E6F0"
-APP_ICON = {a[2]: APPS_ROOT / a[1] / "res" / "mipmap-xxxhdpi" / "ic_launcher.png" for a in APPS}
 
 
-def app_icon_url(pkg):
-    """Path relative to design/preview/pages.html so the preview stays portable."""
-    return "../../android/packages/apps/ITV/%s/res/mipmap-xxxhdpi/ic_launcher.png" % {
-        a[2]: a[1] for a in APPS}[pkg]
+def palette_for(seed):
+    if seed is None:
+        return PALETTES[6]
+    if seed in PAL_IDX:
+        return PALETTES[PAL_IDX[seed]]
+    h = 0
+    for ch in seed or "":
+        h = (31 * h + ord(ch)) & 0xFFFFFFFF
+    signed = h - 2 ** 32 if h >= 2 ** 31 else h
+    return PALETTES[(signed & 0x7FFFFFFF) % len(PALETTES)]
 
 
 def dp(v):
@@ -88,19 +109,6 @@ def blend(base_hex, over_hex, ratio):
     return rgb_hex(br * (1 - ratio) + orr * ratio, bg * (1 - ratio) + og * ratio, bb * (1 - ratio) + ob * ratio)
 
 
-def java_hash(s):
-    h = 0
-    for ch in s:
-        h = (31 * h + ord(ch)) & 0xFFFFFFFF
-    if h >= 2 ** 31:
-        h -= 2 ** 32
-    return h
-
-
-def tile_color(pkg):
-    return "#%06X" % (TILE_COLORS[abs(java_hash(pkg)) % 12] & 0xFFFFFF)
-
-
 def icon(name, size_dp, color):
     svg = (UI_ICONS / (name + ".svg")).read_text(encoding="utf-8")
     svg = svg.replace('viewBox="0 0 24 24" fill="none" stroke="currentColor"', 'viewBox="0 0 24 24" fill="none" stroke="%s"' % color)
@@ -115,12 +123,13 @@ def icon_px(name, px, color):
     return svg.strip()
 
 
-AMBIENT = ("radial-gradient(%(s1)s at %(p1)s, rgba(%(r1)d,%(g1)d,%(b1)d,%(a1)s), rgba(%(r1)d,%(g1)d,%(b1)d,0) 68%%)" % {
-    "s1": BLOBS[0][3], "p1": BLOBS[0][2], "r1": BLOBS[0][0][0], "g1": BLOBS[0][0][1], "b1": BLOBS[0][0][2], "a1": BLOBS[0][1]}
-    + "," + ("radial-gradient(%(s2)s at %(p2)s, rgba(%(r2)d,%(g2)d,%(b2)d,%(a2)s), rgba(%(r2)d,%(g2)d,%(b2)d,0) 68%%)" % {
-    "s2": BLOBS[1][3], "p2": BLOBS[1][2], "r2": BLOBS[1][0][0], "g2": BLOBS[1][0][1], "b2": BLOBS[1][0][2], "a2": BLOBS[1][1]})
-    + "," + ("radial-gradient(%(s3)s at %(p3)s, rgba(%(r3)d,%(g3)d,%(b3)d,%(a3)s), rgba(%(r3)d,%(g3)d,%(b3)d,0) 66%%)" % {
-    "s3": BLOBS[2][3], "p3": BLOBS[2][2], "r3": BLOBS[2][0][0], "g3": BLOBS[2][0][1], "b3": BLOBS[2][0][2], "a3": BLOBS[2][1]}))
+def _blob_css(b):
+    (r, g, bl), a, pos, size = b
+    return "radial-gradient(%s at %s, rgba(%d,%d,%d,%.4f) 0%%, rgba(%d,%d,%d,0) 100%%)" % (
+        size, pos, r, g, bl, a, r, g, bl)
+
+
+AMBIENT = ",".join(_blob_css(b) for b in BLOBS)
 
 # Liquid-glass surface: frosted translucent fill + 1dp specular edge + top inner highlight.
 # (Android API 28 has no RenderEffect backdrop blur: the device build uses the same fill/edge/
@@ -149,44 +158,44 @@ html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Not
 .body{font-size:21px;line-height:1.1}
 .caption{font-size:18px;line-height:1.1}
 .spacer{flex:1}
-/* Focus frame: scale + 8dp lift glow, NO outline (Android TV scale/glow indication).
-   --fs: 1.10 cards & app tiles, 1.06 chips/tiles, 1.02 full-width rows; 180ms standard easing. */
-.ff{position:relative;display:flex;transform-origin:50% 50%;transition:transform 180ms cubic-bezier(.4,0,.2,1),box-shadow 180ms cubic-bezier(.4,0,.2,1)}
-.ff.focused{transform:scale(var(--fs,1.10));z-index:5;box-shadow:0 18px 44px rgba(0,0,0,0.55)}
+/* Focus frame: tvOS gentle lift (scale 1.08 + soft 12dp lift shadow; focused target draws its own white rim). */
+.ff{position:relative;display:flex;transform-origin:50% 50%;transition:transform 200ms cubic-bezier(.4,0,.2,1),box-shadow 200ms cubic-bezier(.4,0,.2,1)}
+.ff.focused{transform:scale(var(--fs,1.08));z-index:5}
 .ff.srow-wrap{width:100%}.ff.srow-wrap.focused{--fs:1.02}
-/* Home */
-.home{padding:12px 36px 12px 36px;display:flex;flex-direction:column}
-.clockbar{display:flex;align-items:center;height:54px;flex:none;padding:0 15px}
-.clock{font-size:42px;font-weight:700;line-height:1.1;letter-spacing:0.5px}
-.date{font-size:21px;color:@TEXT2@;margin-left:21px;line-height:1.1}
-.netbox{display:flex;align-items:center;margin-right:24px}
-.nettext{font-size:21px;color:@TEXT2@;margin-left:9px;line-height:1.1}
-.chip{display:flex;align-items:center;border-radius:18px;padding:12px 21px 12px 24px;@GLASS@}
+/* Home (Apple tvOS): two aligned shelves on the 1120dp grid (4x256 + 3x32 = 6x160 + 5x32 = 1120dp). */
+.home{padding:12px 18px 12px 18px;display:flex;flex-direction:column;height:100%}
+.clockbar{display:flex;align-items:center;height:66px;flex:none}
+.clock{font-size:54px;font-weight:500;line-height:1.05;letter-spacing:-1.35px;font-family:"Noto Sans","Noto Sans CJK SC",sans-serif}
+.date{font-size:22.5px;font-weight:500;color:@TEXT2@;margin-left:24px;line-height:1.1}
+.netbox{display:flex;align-items:center;margin-right:30px}
+.nettext{font-size:22.5px;font-weight:500;color:@TEXT2@;margin-left:10px;line-height:1.1}
+.chip{display:flex;align-items:center;height:66px;border-radius:33px;padding:0 27px;box-sizing:border-box;@GLASS@}
 .chip.focused-raw{@GLASS_FOCUS@}
-.chip .lbl{font-size:21px;font-weight:700;margin-left:12px;line-height:1.1}
-/* Shelves: title 18sp bold (left inset 12dp) + 10dp pad row; card gaps 20dp, tile gaps 16dp */
-.rowhead{font-size:27px;font-weight:700;line-height:1.1;margin:0 0 6px 18px}
-.row{display:flex;padding:15px;flex:none}
-.poster{flex:none;width:360px;height:210px;border-radius:30px;padding:18px 21px 21px 21px;display:flex;flex-direction:column;
-  box-sizing:border-box;border:1.5px solid rgba(255,255,255,0.16);
-  backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22)}
-.poster .ptop{display:flex;align-items:flex-start}
-.poster .pico{width:78px;height:78px;display:block;flex:none}
-.poster .pico-blank{width:78px;height:78px;border-radius:21px;background:@SOFT@;border:1.5px solid rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center}
-.poster .badge{margin-left:auto;font-size:18px;font-weight:700;background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.18);
-  border-radius:15px;padding:6px 13px 5px 13px;line-height:1.1}
-.poster .pt{font-size:27px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ff.focused .poster{border-color:rgba(255,255,255,0.55);filter:brightness(1.12) saturate(1.12);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45)}
-.approw{display:flex;padding:15px}
-.appitem{display:flex;flex-direction:column;align-items:center;padding:9px;width:168px}
-.appitem img,.appitem .glyph{width:120px;height:120px;border-radius:30px;display:block}
-.appitem .glyph{background:@SOFT@;border:1.5px solid rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center}
-.appitem .al{font-size:18px;line-height:1.1;margin-top:9px;max-width:150px;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;text-align:center;color:@TEXT2@}
-.appitem.on .al{color:@TEXT@}
-.appitem.on{@GLASS@border-radius:27px}
+.chip .lbl{font-size:22.5px;font-weight:500;margin-left:12px;line-height:1.1}
+/* Shelf: 21sp Medium title (no left inset, flush with first item), 14dp title-to-card gap, 18dp vertical pad */
+.shelf{margin-top:42px;flex:none}
+.rowhead{font-size:31.5px;font-weight:500;line-height:1.2;margin:0 0 21px 0}
+.row{display:flex;padding:27px 0;flex:none;gap:48px}
+.poster{position:relative;flex:none;width:384px;height:216px;border-radius:33px;overflow:hidden;box-sizing:border-box;transition:box-shadow 200ms;
+  border:2px solid rgba(255,255,255,0.14)}
+.poster .pglyph{position:absolute;left:36px;top:42px;width:72px;height:72px;display:flex;align-items:center;justify-content:center;
+  color:#FFFFFF;font-size:51px;font-weight:500;line-height:1}
+.poster .pbadge{position:absolute;right:21px;top:21px;font-size:16.5px;font-weight:500;color:#FFFFFF;
+  background:rgba(11,14,20,0.65);border-radius:15px;padding:6px 13.5px;line-height:1.15}
+.poster .pt{position:absolute;left:33px;right:33px;bottom:23px;font-size:33px;font-weight:500;color:#FFFFFF;
+  line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ff.focused .poster{border-color:rgba(255,255,255,0.72);box-shadow:0 24px 54px rgba(0,0,0,0.60)}
+.ff.focused .tvicon{box-shadow:0 20px 46px rgba(0,0,0,0.55)}
+.appitem{display:flex;flex-direction:column;align-items:center;width:240px;flex:none}
+.tvicon{width:240px;height:144px;border-radius:30px;box-sizing:border-box;border:2px solid rgba(255,255,255,0.12);
+  display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.appitem .al{font-size:21px;font-weight:500;line-height:1;margin-top:12px;height:33px;width:240px;
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;color:#FFFFFF;opacity:0}
+.appitem.on .al{opacity:1}
+.ff.focused .tvicon{border-color:rgba(255,255,255,0.72)}
+.appitem.always .al{opacity:1;color:@TEXT2@}
+.appitem.always.on .al{color:#FFFFFF}
 /* Settings tiles (icon + name only) */
 .grid2{display:flex;flex-wrap:wrap;gap:21px}
 .tile{flex:1 1 calc(50% - 11px);min-height:138px;border-radius:30px;@GLASS@
@@ -266,46 +275,47 @@ def tile(icon_name, title, focused=False):
         html.escape(title))
 
 
-def poster(label, badge, color, pkg=None, focused=False):
-    """Wide 240x140dp tinted liquid-glass card: icon top-left, glass badge top-right, title bottom."""
-    top = blend(color, "#FFFFFF", 0.06)
-    bottom = blend(color, "#000000", 0.72)
-    if pkg:
-        ic = '<img class="pico" src="%s" alt="">' % app_icon_url(pkg)
+def poster(label, badge=None, glyph=None, seed=None, focused=False):
+    """Exact replica of CardPoster: 256x144dp (16:9), LEFT_RIGHT deep->mid + radial glow (175dp,
+    peak alpha 0x6B) + bottom scrim (0->0x9E), 48dp white Path glyph at (24,28) or 34sp monogram."""
+    deep, mid, glow = palette_for(seed)
+    g = hex_rgb(glow)
+    bg = ("background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%%,rgba(0,0,0,0.62) 100%%),"
+          "radial-gradient(circle 263px at 92%% -5%%,rgba(%d,%d,%d,0.4196) 0%%,rgba(%d,%d,%d,0) 100%%),"
+          "linear-gradient(90deg,%s 0%%,%s 100%%)") % (g[0], g[1], g[2], g[0], g[1], g[2], deep, mid)
+    if glyph:
+        hero = icon(glyph, 48, "#FFFFFF")
     else:
-        ic = '<div class="pico-blank">%s</div>' % icon_px("apps", dp(26), TEXT)
-    inner = ('<div class="poster" style="background:linear-gradient(180deg,%s 0%%,%s 100%%)">'
-             '<div class="ptop">%s<div class="badge">%s</div></div><div class="spacer"></div>'
-             '<div class="pt">%s</div></div>') % (
-        rgba(top, 0.74), rgba(bottom, 0.80), ic, html.escape(badge), html.escape(label))
-    return ff(inner, focused) + '<div style="width:30px;flex:none"></div>'
+        ch = (label or "?")[0].upper()
+        hero = '<span>%s</span>' % html.escape(ch)
+    b = '<div class="pbadge">%s</div>' % html.escape(badge) if badge else ""
+    inner = ('<div class="poster" style="%s"><div class="pglyph">%s</div>%s<div class="pt">%s</div></div>') % (
+        bg, hero, b, html.escape(label))
+    return ff(inner, focused)
 
 
-def tile_html(label, pkg=None, focused=False, gap_px=24):
-    if pkg:
-        ic = '<img src="%s" alt="">' % app_icon_url(pkg)
-    else:
-        ic = '<div class="glyph">%s</div>' % icon("apps", 36, ACCENT)
-    inner = '<div class="appitem%s">%s<div class="al">%s</div></div>' % (" on" if focused else "", ic, html.escape(label))
-    return ff(inner, focused) + '<div style="width:%dpx;flex:none"></div>' % gap_px
-
-
-def app_item(label, pkg, focused=False, gap_px=24):
-    img = app_icon_url(pkg)
-    inner = '<div class="appitem%s"><img src="%s" alt=""><div class="al">%s</div></div>' % (
-        " on" if focused else "", img, html.escape(label))
-    return ff(inner, focused) + '<div style="width:%dpx;flex:none"></div>' % gap_px
+def icon_tile(label, pkg=None, glyph=None, seed=None, focused=False, always_label=False, gap_px=None):
+    """Exact replica of AppIconView: 160x96dp (5:3) platter, 38dp white glyph (or 64dp rounded drawable),
+    fixed 22dp label slot (visible only on focus when always_label=False)."""
+    deep, mid, _g = palette_for(seed or pkg or label)
+    body = icon(glyph or GLYPH_FOR.get(pkg or ""), 38, "#FFFFFF") if (glyph or GLYPH_FOR.get(pkg or "")) else ""
+    cls = "appitem%s%s" % (" on" if focused else "", " always" if always_label else "")
+    inner = ('<div class="%s"><div class="tvicon" style="background:linear-gradient(180deg,%s,%s)">%s</div>'
+             '<div class="al">%s</div></div>') % (cls, mid, deep, body, html.escape(label))
+    s = ff(inner, focused)
+    if gap_px is not None:
+        s += '<div style="width:%dpx;flex:none"></div>' % gap_px
+    return s
 
 
 def clock_bar(focus_chip=False, online=True):
-    net_color = TEXT2 if online else ERROR
     net_icon = "network" if online else "wifi-off"
     chip = '<div class="chip%s">%s<div class="lbl">信号源</div></div>' % (
         " focused-raw" if focus_chip else "", icon("source", 18, TEXT))
-    chip_wrapped = ff(chip, focus_chip, scale="1.06")
+    chip_wrapped = ff(chip, focus_chip, scale="1.05")
     return ('<div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div>'
-            '<div class="spacer"></div><div class="netbox">%s<div class="nettext" style="color:%s">%s</div></div>%s</div>') % (
-        icon(net_icon, 16, net_color), net_color, "已联网" if online else "离线", chip_wrapped)
+            '<div class="spacer"></div><div class="netbox">%s<div class="nettext">%s</div></div>%s</div>') % (
+        icon(net_icon, 18, TEXT2), "已联网" if online else "离线", chip_wrapped)
 
 
 # ---------------------------------------------------------------- screens
@@ -316,39 +326,35 @@ def add(sid, label, body, note=""):
     SCREENS.append((sid, label, body, note))
 
 
-# 1-3. Home (T1/T2): clock bar + 常用应用 + 推荐 + 应用 (three shelves, one screen, no banner)
-def home_body(focus_freq_idx=None, focus_poster_idx=None, focus_app_idx=None, focus_chip=False):
-    freq = "".join(tile_html(a[0], a[2], focused=(i == focus_freq_idx)) for i, a in enumerate(APPS))
-    freq += tile_html("全部应用", None, focused=False)
-    posters_html = "".join(poster(a[0], "系统", tile_color(a[2]), a[2], focused=(i == focus_poster_idx))
-                           for i, a in enumerate(APPS[:5]))
-    apps_html = "".join(app_item(a[0], a[2], focused=(i == focus_app_idx)) for i, a in enumerate(APPS))
+# 1-3. Home (T1/T2): Apple tvOS layout — 16:9 Top Shelf + 5:3 app icon row on one 1120dp grid.
+def home_body(focus_poster_idx=None, focus_icon_idx=None, focus_chip=False):
+    posters_html = "".join(poster(a[0], None, GLYPH_FOR.get(a[2]), a[2], focused=(i == focus_poster_idx))
+                           for i, a in enumerate(APPS))
+    icons = [icon_tile(a[0], pkg=a[2], focused=(i == focus_icon_idx)) for i, a in enumerate(APPS[:5])]
+    icons.append(icon_tile("全部应用", glyph="apps", seed=None, focused=(5 == focus_icon_idx)))
+    freq_html = "".join(icons)
     return """
 <div class="safe"><div class="home">
   %s
-  <div style="height:15px"></div>
-  <div class="rowhead">常用应用</div>
-  <div class="row">%s</div>
-  <div class="rowhead" style="margin-top:6px">推荐</div>
-  <div class="row">%s</div>
-  <div class="rowhead" style="margin-top:6px">应用</div>
-  <div class="row">%s</div>
+  <div class="shelf"><div class="rowhead">推荐</div><div class="row">%s</div></div>
+  <div class="shelf"><div class="rowhead">常用应用</div><div class="row">%s</div></div>
 </div></div>
-""" % (clock_bar(focus_chip=focus_chip), freq, posters_html, apps_html)
+""" % (clock_bar(focus_chip=focus_chip), posters_html, freq_html)
 
 
-add("home", "桌面（T1/T2）· 初始焦点在常用应用第 1 项（1.10 放大 + 抬升，无描边）", home_body(focus_freq_idx=0), "默认焦点：常用应用第一个")
-add("home-apps", "桌面（T1/T2）· 推荐卡片焦点（液态玻璃 + 图标 + 标题）", home_body(focus_poster_idx=1), "推荐卡 240x140dp 染色玻璃，间距 20dp，末位露边")
-add("home-compact", "桌面（T3/T4 紧凑版）· 4 列大图标，无货架", """
+add("home", "桌面（Apple tvOS）· 初始焦点：推荐第 1 张「升级」（16:9 色彩海报，1.08x 浮起 + 白细边）",
+    home_body(focus_poster_idx=0), "默认焦点：推荐第 1 张；4 张完整 16:9 + 第 5 张右缘露出")
+add("home-apps", "桌面（Apple tvOS）· 焦点下移到常用应用第 1 个 5:3 图标（白细边 + 名称浮现）",
+    home_body(focus_icon_idx=0), "6 个 160x96dp（5:3）图标与上行严格 1120dp 对齐；未聚焦图标隐藏名称")
+add("home-compact", "桌面（T3/T4 紧凑版）· 4 列 5:3 图标网格（名称常显）", """
 <div class="safe"><div class="home">
   %s
-  <div style="height:18px"></div>
-  <div style="display:flex;flex-wrap:wrap">%s</div>
+  <div style="display:flex;flex-wrap:wrap;margin-top:18px">%s</div>
 </div></div>
-""" % (clock_bar(), "".join(ff('<div class="appitem%s" style="width:100%%">%s<div class="al">%s</div></div>' % (
-    " on" if i == 0 else "", ('<img src="%s" alt="">' % app_icon_url(a[2])), html.escape(a[0])),
-    focused=(i == 0), scale="1.06", extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start")
-    for i, a in enumerate(APPS))), "T3/T4 降级：仅应用网格 + 时钟条")
+""" % (clock_bar(), "".join(
+    '<div style="width:25%%;display:flex;justify-content:center;padding:15px 0">%s</div>' %
+    icon_tile(a[0], pkg=a[2], focused=(i == 0), always_label=True) for i, a in enumerate(APPS))),
+    "T3/T4 降级：仅应用网格 + 时钟条，图标名称常显")
 
 # 4. Settings hub — 2x4 icon tile grid
 SECTIONS = [("network", "网络"), ("display", "显示"), ("sound", "声音"), ("storage", "存储"),
@@ -394,8 +400,8 @@ CAT_LABEL = {"media": "影视媒体", "tools": "工具", "game": "游戏", "musi
 
 def store_row(title, apps):
     ps = "".join(poster(a["name"], CAT_LABEL.get(a["category"], a["category"]),
-                        tile_color(a["package"])) for a in apps)
-    return '<div style="height:12px"></div><div class="rowhead">%s</div><div class="row">%s</div>' % (html.escape(title), ps)
+                        None, a["package"]) for a in apps)
+    return '<div style="height:12px"></div><div class="rowhead" style="margin-left:0">%s</div><div class="row">%s</div>' % (html.escape(title), ps)
 
 
 media = [a for a in catalog["apps"] if a["category"] == "media"][:6]
@@ -521,25 +527,19 @@ dim_home = ('%s'
             '<div class="dim"></div>'
             '<div class="toasts"><div class="toast">显示模式：1920x1080p60</div><div class="toast">升级包校验通过：v5.0.0</div></div>'
             '<div class="volpanel"><div class="vl">音量 40</div><div class="segs">%s</div></div>') % (
-    home_body(focus_freq_idx=0),
+    home_body(focus_poster_idx=0),
     "".join('<div style="background:%s"></div>' % (ACCENT if i < 4 else "#33333D") for i in range(10)))
 add("osd", "OSD · 音量条（480dp/10 段）+ 右上提示卡（≤2）", dim_home, "FR-14")
 
-# 15. Apps grid
-cells = []
-for i, a in enumerate(APPS):
-    cells.append(ff('<div class="appitem" style="width:100%%"><img src="%s" alt=""><div class="al">%s</div></div>' % (
-        app_icon_url(a[2]), html.escape(a[0])), focused=(i == 0),
-        extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start"))
-grid_rows = "".join('<div style="display:flex">%s</div>' % "".join(cells[r * 4:(r + 1) * 4]) for r in range(2))
-add("apps", "全部应用 · 4 列图标网格（AppsActivity）", """
-<div class="safe"><div style="padding:36px 48px 36px 48px">
+# 15. Apps grid (AppsActivity: 4-column grid of 5:3 icon platters, labels always shown)
+add("apps", "全部应用 · 4 列 5:3 图标网格（AppsActivity）", """
+<div class="safe"><div style="padding:36px 72px 36px 72px">
   <div class="titlerow" style="margin-bottom:24px">%s<div class="t" style="margin-left:15px">全部应用</div></div>
   <div style="display:flex;flex-wrap:wrap">%s</div></div></div>
-""" % (icon("apps", 28, ACCENT), "".join(ff('<div class="appitem%s" style="width:100%%">%s<div class="al">%s</div></div>' % (
-    " on" if i == 0 else "", ('<img src="%s" alt="">' % app_icon_url(a[2])), html.escape(a[0])),
-    focused=(i == 0), scale="1.06", extra_style="width:25%;padding:12px 0 9px 0;justify-content:flex-start")
-    for i, a in enumerate(APPS))), "4 列 × N 行，20dp 间距")
+""" % (icon("apps", 28, ACCENT), "".join(
+    '<div style="width:25%%;display:flex;justify-content:center;padding:12px 0 18px 0">%s</div>' %
+    icon_tile(a[0], pkg=a[2], focused=(i == 0), always_label=True) for i, a in enumerate(APPS))),
+    "4 列等宽网格，每个格子内 160x96dp 图标居中，名称常显")
 
 # 16. Source list
 src_rows = ["HDMI 1", "HDMI 2", "AV", "有线电视"]

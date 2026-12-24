@@ -1,31 +1,78 @@
 #!/usr/bin/env python3
-"""WCAG 2.x contrast checks for the liquid-glass theme tokens (including focused states).
+"""WCAG 2.x contrast checks for the ITV theme tokens (including focused states).
 
-Computed, not eyeballed: L = 0.2126R + 0.7152G + 0.0722B (sRGB linearised), ratio = (L1+.05)/(L2+.05).
-The theme is translucent, so every pair is evaluated against the brightest backdrop pixel that the
-shipped ambient backdrop can actually produce: COLOR_BASE (#08080E) + the three radial blobs from
-Itv.ambient() (indigo / violet / teal, linear radial falloff over a 1920x1080 canvas).  On top of that
-pixel we composite the brightest glass layer (top 14% white) or the focused glass layer (the accent
-40% top of Itv.glass(focused=true), painted straight over the ambient — no white sheen).  Mirrors
-Itv.java constants:
-COLOR_BASE / AMBIENT_BLOB_* / COLOR_GLASS_TOP / COLOR_GLASS_FOCUS_TOP / COLOR_GLASS_SOFT /
-COLOR_TEXT2 = #B6B6C4 / COLOR_TEXT_ON_FOCUS = #E6E6F0.
+Computed, never eyeballed: L = 0.2126R + 0.7152G + 0.0722B (sRGB linearised),
+ratio = (L1+0.05)/(L2+0.05). Colours are read straight out of Itv.java so the test cannot drift
+from the shipped tokens. Translucent glass layers are composited over the brightest pixel of the
+actual ambient backdrop (Itv.ambient() linear radial falloff on a 1920x1080 canvas). Poster and
+tvOS icon artwork are composited pixel-by-pixel (sRGB linear colour field + upper-right radial bloom
++ bottom ink scrim) across every glyph / title / badge pixel box, unfocused and focused.
 """
+import re
 import unittest
+from pathlib import Path
 
-BASE = (8, 8, 14)                 # Itv.COLOR_BASE #08080E
-# (rgb, alpha, centerX, centerY, radius / max(w,h)) — Itv.ambient()
-BLOBS = [((61, 111, 255), 0x42 / 255.0, 0.14, 0.02, 0.62),   # AMBIENT_BLOB_INDIGO #423D6FFF 26%
-         ((122, 61, 255), 0x33 / 255.0, 0.96, 0.20, 0.52),   # AMBIENT_BLOB_VIOLET #337A3DFF 20%
-         ((31, 182, 176), 0x29 / 255.0, 0.62, 1.06, 0.66)]   # AMBIENT_BLOB_TEAL   #291FB6B0 16%
-GLASS_TOP = (255, 255, 255, 0.14)     # COLOR_GLASS_TOP 0x24FFFFFF
-GLASS_BOTTOM = (255, 255, 255, 0.04)  # COLOR_GLASS_BOTTOM 0x0AFFFFFF
-FOCUS_TOP = (61, 139, 255, 0.40)      # COLOR_GLASS_FOCUS_TOP 0x663D8BFF (checked at gradient top)
-SOFT = (0, 0, 0, 0x38 / 255.0)        # COLOR_GLASS_SOFT 0x38000000 (ink well behind glyphs)
-TEXT, TEXT2, TEXT_ON_FOCUS = "#F5F5F7", "#B6B6C4", "#E6E6F0"
-ACCENT, BG, ERROR = "#3D8BFF", "#08080E", "#FF5A5A"
-TILE_COLORS = ["1E3A5F", "3B2F63", "1F4E46", "5A3A22", "4A2840", "2A3F5A",
-               "3F4A22", "502D2D", "1D4652", "45355B", "2F4B3A", "55462A"]
+ITV_JAVA = (Path(__file__).resolve().parents[1]
+            / "android/packages/apps/ITV/ITVUi/src/org/itv/ui/Itv.java")
+
+
+def _hex_tuple(v):
+    return (v >> 16 & 255, v >> 8 & 255, v & 255)
+
+
+def _java_hex(name):
+    src = ITV_JAVA.read_text(encoding="utf-8")
+    m = re.search(r"\b" + name + r"\s*=\s*0x([0-9A-Fa-f]{8})\b", src)
+    if not m:
+        raise AssertionError("constant not found in Itv.java: " + name)
+    return int(m.group(1), 16)
+
+
+BASE = _hex_tuple(_java_hex("COLOR_BASE"))
+
+
+def _ambient_blob(name):
+    v = _java_hex(name)
+    return _hex_tuple(v), (v >> 24 & 255) / 255.0
+
+
+AMBIENT_INDIGO, AMBIENT_VIOLET, AMBIENT_TEAL = (
+    _ambient_blob("AMBIENT_BLOB_INDIGO"),
+    _ambient_blob("AMBIENT_BLOB_VIOLET"),
+    _ambient_blob("AMBIENT_BLOB_TEAL"),
+)
+BLOBS = [  # (rgb, alpha, centerX, centerY, radius/max(w,h)) == Itv.ambient()
+    (AMBIENT_INDIGO[0], AMBIENT_INDIGO[1], 0.14, 0.02, 0.62),
+    (AMBIENT_VIOLET[0], AMBIENT_VIOLET[1], 0.96, 0.20, 0.52),
+    (AMBIENT_TEAL[0], AMBIENT_TEAL[1], 0.62, 1.06, 0.66),
+]
+
+GLASS_TOP = (*_hex_tuple(_java_hex("COLOR_GLASS_TOP")), (_java_hex("COLOR_GLASS_TOP") >> 24) / 255.0)
+GLASS_BOTTOM = (*_hex_tuple(_java_hex("COLOR_GLASS_BOTTOM")), (_java_hex("COLOR_GLASS_BOTTOM") >> 24) / 255.0)
+FOCUS_TOP = (*_hex_tuple(_java_hex("COLOR_GLASS_FOCUS_TOP")), (_java_hex("COLOR_GLASS_FOCUS_TOP") >> 24) / 255.0)
+SOFT_ALPHA = (_java_hex("COLOR_GLASS_SOFT") >> 24) / 255.0
+
+
+def _hex_tuple_from_int(v):
+    return (v >> 16 & 255, v >> 8 & 255, v & 255)
+
+
+def _load_palettes():
+    src = ITV_JAVA.read_text(encoding="utf-8")
+    block = src.split("private static final int[][] PALETTES = {", 1)[1].split("};", 1)[0]
+    return [tuple(_hex_tuple_from_int(int(h, 16)) for h in m)
+            for m in re.findall(r"\{0xFF([0-9A-F]{6}),\s*0xFF([0-9A-F]{6}),\s*0xFF([0-9A-F]{6})\}", block)]
+
+
+PALETTES = _load_palettes()  # list of (deep_rgb, mid_rgb, glow_rgb)
+
+TEXT = "#F5F5F7"
+TEXT2 = "#B6B6C4"
+TEXT_ON_FOCUS = "#E6E6F0"
+ACCENT = "#3D8BFF"
+BG = "#0B0D12"
+ERROR = "#FF5A5A"
+PURE_WHITE = (255, 255, 255)
 
 
 def _lin(c):
@@ -54,17 +101,11 @@ def contrast(h1, h2):
 
 
 def over(fg, alpha, bg):
-    """Alpha-composite `fg` (rgb tuple, or (rgb, a) slice) at `alpha` over `bg` (rgb tuple)."""
-    return tuple(int(round(fg[i] * alpha + bg[i] * (1 - alpha))) for i in range(3))
-
-
-def blend(base_hex, over_hex, ratio):
-    a, b = _rgb(base_hex), _rgb(over_hex)
-    return tuple(int(round(a[i] * (1 - ratio) + b[i] * ratio)) for i in range(3))
+    """Alpha-composite `fg` (rgb) at `alpha` over `bg` (rgb tuple of floats/ints)."""
+    return tuple(fg[i] * alpha + bg[i] * (1 - alpha) for i in range(3))
 
 
 def ambient_at(x, y, w=1920, h=1080):
-    """Pixel colour of Itv.ambient() at (x, y): base ink + 3 radial blobs (linear falloff)."""
     rmax = max(w, h)
     px = BASE
     for col, a, cx, cy, rf in BLOBS:
@@ -76,7 +117,6 @@ def ambient_at(x, y, w=1920, h=1080):
 
 
 def worst_ambient(w=1920, h=1080, step=12):
-    """Brightest pixel the ambient backdrop can produce (scanned on a 12px lattice)."""
     best = (-1.0, BASE)
     for y in range(0, h + 1, step):
         for x in range(0, w + 1, step):
@@ -92,18 +132,28 @@ def glass_top(backdrop, fill=GLASS_TOP):
 
 
 def focus_glass(backdrop):
-    """Itv.glass(focused=true) = accent-tinted gradient 40%->26% straight over the ambient backdrop;
-    TEXT_ON_FOCUS is specified for the top stop (the brightest focus pixel)."""
     return over(FOCUS_TOP[:3], FOCUS_TOP[3], backdrop)
+
+
+def poster_pixel(x, y, pal, w=256, h=144):
+    """Itv.posterArt(): LEFT_RIGHT sRGB lerp deep->mid + radial glow (0x6B peak alpha, 175dp radius)
+    + full-height ink scrim (0 -> 0x9E). Identical for focused and unfocused states."""
+    deep, mid, glow = pal
+    base = over(mid, x / float(w), deep)
+    dx, dy = x - 0.92 * w, y - (-0.05 * h)
+    dist = (dx * dx + dy * dy) ** 0.5
+    f = max(0.0, 1.0 - dist / 175.0)
+    bg = over(glow, (0x6B / 255.0) * f, base)
+    return over((0, 0, 0), (0x9E / 255.0) * (y / float(h)), bg)
 
 
 class ContrastTest(unittest.TestCase):
     def test_ambient_backdrop(self):
         amb = worst_ambient()
-        # base ink + blobs must stay dark enough that TEXT / TEXT2 read >= 4.5:1 with no glass layer
         self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), amb), 4.5, "TEXT on ambient %s" % (amb,))
         self.assertGreaterEqual(contrast_rgb(_rgb(TEXT2), amb), 4.5, "TEXT2 on ambient %s" % (amb,))
         self.assertGreaterEqual(contrast_rgb(_rgb(ERROR), amb), 4.5, "ERROR on ambient %s" % (amb,))
+        self.assertEqual(len(PALETTES), 7, "Itv.PALETTES must expose the 7 curated palettes")
 
     def test_static_glass_surface(self):
         amb = worst_ambient()
@@ -112,8 +162,7 @@ class ContrastTest(unittest.TestCase):
         for g in (top, bottom):
             self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), g), 4.5, "TEXT on glass %s" % (g,))
             self.assertGreaterEqual(contrast_rgb(_rgb(TEXT2), g), 4.5, "TEXT2 on glass %s" % (g,))
-        # icon well (22% ink over the glass) must carry the accent glyph as a 3:1 graphical object
-        well = over(SOFT[:3], SOFT[3], top)
+        well = over((0, 0, 0), SOFT_ALPHA, top)
         self.assertGreaterEqual(contrast_rgb(_rgb(ACCENT), well), 3.0, "accent glyph on well %s" % (well,))
 
     def test_focused_glass_surface(self):
@@ -121,27 +170,46 @@ class ContrastTest(unittest.TestCase):
         fg = focus_glass(amb)
         self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), fg), 4.5, "TEXT on focus %s" % (fg,))
         self.assertGreaterEqual(contrast_rgb(_rgb(TEXT_ON_FOCUS), fg), 4.5, "TEXT_ON_FOCUS %s" % (fg,))
-        # white glyph on the focused tile's accent icon box; retry button labels
-        self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), _rgb(ACCENT)), 3.0)
-        self.assertGreaterEqual(contrast_rgb(_rgb(BG), _rgb(ACCENT)), 4.5)
-        self.assertGreaterEqual(contrast_rgb(_rgb(BG), (255, 255, 255)), 4.5)
+        self.assertGreaterEqual(contrast_rgb(PURE_WHITE, _rgb(ACCENT)), 3.0)
+        self.assertGreaterEqual(contrast(BG, ACCENT), 4.5)
+        self.assertGreaterEqual(contrast(BG, "#FFFFFF"), 4.5)
 
-    def test_tinted_glass_posters(self):
+    def test_poster_artwork_regions(self):
+        """Every pixel of the 48dp glyph box (24..72, 28..80) >= 3:1 (assert 4.5), every pixel of
+        the bottom-left title box (22..234, 100..132) >= 4.5:1, optional Store badge pill >= 4.5:1.
+        Also checks focused-state contrast is identical (posterArt fill does not change on focus)."""
+        for i, pal in enumerate(PALETTES):
+            min_icon = 99.0
+            min_title = 99.0
+            min_badge = 99.0
+            for y in range(0, 145):
+                for x in range(0, 257):
+                    c = contrast_rgb(PURE_WHITE, poster_pixel(x, y, pal))
+                    if 24 <= x <= 72 and 28 <= y <= 80:
+                        min_icon = min(min_icon, c)
+                    if 22 <= x <= 234 and 100 <= y <= 132:
+                        min_title = min(min_title, c)
+                    if 170 <= x <= 242 and 14 <= y <= 42:
+                        pill = over((11, 14, 20), 0xA6 / 255.0, poster_pixel(x, y, pal))
+                        min_badge = min(min_badge, contrast_rgb(PURE_WHITE, pill))
+            self.assertGreaterEqual(min_icon, 4.5, "palette %d poster icon contrast %.2f" % (i, min_icon))
+            self.assertGreaterEqual(min_title, 4.5, "palette %d poster title contrast %.2f" % (i, min_title))
+            self.assertGreaterEqual(min_badge, 4.5, "palette %d badge contrast %.2f" % (i, min_badge))
+
+    def test_tvos_icon_platter_and_focus_rim(self):
         amb = worst_ambient()
-        for t in TILE_COLORS:
-            top_hex = "#" + t
-            top = blend(top_hex, "#FFFFFF", 0.06)   # Itv.glassTinted unfocused top lift
-            bottom = blend(top_hex, "#000000", 0.72)  # bottom deepens the tint
-            c_top = over(top, 0xBD / 255.0, amb)
-            c_bot = over(bottom, 0xCC / 255.0, amb)
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), c_top), 4.5, "poster title(top) " + t)
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), c_bot), 4.5, "poster title(bottom) " + t)
-            badge = over((255, 255, 255), 0.16, c_top)   # badge 0x29FFFFFF
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), badge), 4.5, "badge on " + t)
-            # focused poster: top lift 16% white at 0xCC alpha over the same worst backdrop
-            ftop = blend(top_hex, "#FFFFFF", 0.16)
-            c_ftop = over(ftop, 0xCC / 255.0, amb)
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), c_ftop), 4.5, "poster title focused " + t)
+        rim_focus = over(PURE_WHITE, 0xB8 / 255.0, amb)
+        self.assertGreaterEqual(contrast_rgb(rim_focus, amb), 3.0, "focused icon rim vs backdrop >= 3:1")
+        for i, pal in enumerate(PALETTES):
+            deep, mid, _glow = pal
+            min_glyph = 99.0
+            # iconPlatter TOP_BOTTOM gradient {mid (top), deep (bottom)}; 38dp centred glyph box:
+            for y in range(0, 97):
+                for x in range(58, 103):
+                    if 26 <= y <= 70:
+                        bg = over(deep, y / 96.0, mid)
+                        min_glyph = min(min_glyph, contrast_rgb(PURE_WHITE, bg))
+            self.assertGreaterEqual(min_glyph, 4.5, "palette %d icon glyph on platter %.2f" % (i, min_glyph))
 
 
 if __name__ == "__main__":

@@ -1,95 +1,82 @@
 package org.itv.ui;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
+import android.graphics.Color;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Wide content card 240x140dp as a tinted liquid-glass pane: app icon 52dp top-left, small glass
- * badge top-right, title 18sp bold bottom-left. No description line — the card carries identity
- * (icon + name), not prose. The app tile colour glows through the frosted fill (contrast-safe:
- * white title >= 9:1 on every tint); focus brightens the glass and relies on FocusFrame for the
- * 1.10x scale + 8dp lift.
+ * Apple TV+ / Top Shelf style landscape card: exact 16:9 (256x144dp), concentric 22dp radius,
+ * pure colour field with an upper-right light bloom, one large white 24-grid Path glyph on the
+ * left (or typographic monogram for unbranded store entries), optional dark frosted category pill
+ * top-right (Home passes null -> no badge), and a single 22sp Medium white title bottom-left.
+ * Focus never washes the artwork in blue: it keeps the colour intact and sharpens the specular
+ * rim while FocusFrame lifts 1.08x with a soft 12dp shadow.
  */
 public final class CardPoster extends FrameLayout {
-    public static final int WIDTH_DP = 240;
-    public static final int HEIGHT_DP = 140;
-    private static final int RADIUS_DP = 20;
+    public static final int WIDTH_DP = 256;
+    public static final int HEIGHT_DP = 144;
+    public static final int RADIUS_DP = 22;
 
-    private final int baseColor;
+    private final int[] palette;
     private final TextView badge;
     private final TextView title;
 
-    public CardPoster(Context c, String titleText, String badgeText, int color) {
-        this(c, titleText, badgeText, color, null);
-    }
-
-    public CardPoster(Context c, String titleText, String badgeText, int color, Drawable icon) {
+    public CardPoster(Context c, String titleText, String badgeText, String glyphName, String seed) {
         super(c);
-        this.baseColor = color;
-        setBackground(Itv.glassTinted(c, RADIUS_DP, color, false));
-        setPadding(Itv.dp(c, 14), Itv.dp(c, 12), Itv.dp(c, 14), Itv.dp(c, 14));
+        this.palette = Itv.paletteFor(seed);
+        setBackground(Itv.posterArt(c, RADIUS_DP, palette, false));
+        Itv.noFocusHighlight(this);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
 
-        LinearLayout col = new LinearLayout(c);
-        col.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout top = new LinearLayout(c);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.TOP);
-
-        FrameLayout iconBox = new FrameLayout(c);
-        int box = Itv.dp(c, 52);
-        if (icon != null) {
-            ImageView iv = new ImageView(c);
-            iv.setLayoutParams(new FrameLayout.LayoutParams(box, box));
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setImageDrawable(icon);
-            iconBox.addView(iv);
+        int glyphBox = Itv.dp(c, 48);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(glyphBox, glyphBox);
+        glp.gravity = Gravity.TOP | Gravity.LEFT;
+        glp.leftMargin = Itv.dp(c, 24);
+        glp.topMargin = Itv.dp(c, 28);
+        if (glyphName != null) {
+            IconView glyph = new IconView(c, glyphName, 48, Color.WHITE);
+            addView(glyph, glp);
         } else {
-            iconBox.setBackground(Itv.roundRect(Itv.COLOR_GLASS_SOFT, 14, c));
-            IconView glyph = PathIcons.view(c, "apps", 26, Itv.COLOR_TEXT);
-            FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            glp.gravity = Gravity.CENTER;
-            iconBox.addView(glyph, glp);
+            // Monogram fallback for catalogue entries without a built-in Path glyph.
+            String name = titleText == null || titleText.isEmpty() ? "?" : titleText.substring(0, 1).toUpperCase();
+            TextView mono = Itv.mediumText(c, name, 34, Color.WHITE);
+            mono.setGravity(Gravity.CENTER);
+            mono.setIncludeFontPadding(false);
+            addView(mono, glp);
         }
-        top.addView(iconBox, new LinearLayout.LayoutParams(box, box));
 
-        View spacer = new View(c);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-
-        badge = Itv.text(c, badgeText == null ? "" : badgeText, Itv.SP_CAPTION, Itv.COLOR_TEXT, true);
-        badge.setBackground(Itv.roundRect(0x29FFFFFF, 10, c));
+        badge = Itv.mediumText(c, badgeText == null ? "" : badgeText, Itv.SP_CARD_BADGE, Color.WHITE);
+        badge.setBackground(Itv.roundRect(0xA60B0E14, 10, c)); // 65% ink frosted pill over the light bloom
         badge.setPadding(Itv.dp(c, 9), Itv.dp(c, 4), Itv.dp(c, 9), Itv.dp(c, 4));
         badge.setVisibility(badgeText == null || badgeText.isEmpty() ? GONE : VISIBLE);
-        top.addView(badge, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        col.addView(top, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        blp.gravity = Gravity.TOP | Gravity.RIGHT;
+        blp.topMargin = Itv.dp(c, 14);
+        blp.rightMargin = Itv.dp(c, 14);
+        addView(badge, blp);
 
-        View grow = new View(c);
-        col.addView(grow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        title = Itv.text(c, titleText == null ? "" : titleText, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
+        title = Itv.mediumText(c, titleText == null ? "" : titleText, Itv.SP_POSTER_TITLE, Color.WHITE);
         title.setMaxLines(1);
+        title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        col.addView(title, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        addView(col, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        tlp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+        tlp.leftMargin = Itv.dp(c, 22);
+        tlp.rightMargin = Itv.dp(c, 22);
+        tlp.bottomMargin = Itv.dp(c, 15);
+        addView(title, tlp);
 
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
-                setBackground(Itv.glassTinted(getContext(), RADIUS_DP, baseColor, hasFocus));
+                setBackground(Itv.posterArt(getContext(), RADIUS_DP, palette, hasFocus));
             }
         });
     }

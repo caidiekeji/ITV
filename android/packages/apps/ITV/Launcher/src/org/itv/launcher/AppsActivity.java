@@ -51,7 +51,7 @@ public final class AppsActivity extends Activity {
                 grid.addView(row, rlp);
             }
             final AppRepository.Entry e = apps.get(i);
-            AppIconView icon = new AppIconView(this, e.label, e.icon, Itv.tileColor(e.pkg));
+            AppIconView icon = AppIconView.forApp(this, e.label, e.pkg, e.icon);
             icon.setClickable(true);
             icon.setOnClickListener(new View.OnClickListener() {
                 @Override

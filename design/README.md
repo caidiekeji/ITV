@@ -7,11 +7,11 @@
 | 项 | 规格 |
 |----|------|
 | 原则 | 焦点即秩序 / 一屏一事 / 减法优先 / 克制动效 / 深色为默认 |
-| 色彩 | **液态玻璃主题**：`#08080E` 墨底 + 三枚环境光斑（靛/紫/青径向渐变）/ 玻璃面 `#24FFFFFF→#0AFFFFFF` 白纱 + 16% 白 1dp 高光边 / 焦点玻璃 40%→26% 强调色 / `#F5F5F7` 主文 / `#B6B6C4` 次文（焦点提亮 `#E6E6F0`）/ `#3D8BFF` 强调 / `#FF5A5A` 错误；**仍不使用白色描边做焦点**（焦点=`放大+强调色染色玻璃+白色高光边`，详见「液态玻璃主题」） |
-| 字号 | 28 / 18 / 14 / 12 sp（系统内置字体，应用禁自带字体） |
-| 栅格 | 4dp 栅格；圆角 8 / 12 / 16 / 20 dp（推荐卡与设置磁贴 20dp、列表行 16dp、chip 12dp）；边距 24 / 32 / 48 dp + 5% 过扫描；**卡片间距 20dp（推荐卡）/ 16dp（应用图标）**，货架标题 18sp 粗体、标题与内容 4dp、行内上下留白 10dp |
-| 焦点 | **放大 + 抬升，无描边**（Android TV 的 scale + glow）：卡片/应用图标 1.10x、设置磁贴与 chip 1.06x、整行 1.02x，`translationZ` 抬升 8dp 阴影，玻璃面切到**焦点玻璃**（强调色 40%→26% 染色 + 55% 白高光边），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
-| 动效 | 焦点 180ms `cubic-bezier(.4,0,.2,1)`（Material standard）；按下 90ms；行进场 220ms 淡入 + 上移 12dp、逐行错峰 40ms；焦点滚动 250ms（`SmoothScrollView` / `RowList.SmoothRow`）；系统 animator scale=0 时全部跳过；T3/T4 不启用货架动效 |
+| 色彩 | **Apple tvOS 深空色场主题**：`#0B0D12` 深空墨底 + 低饱和环境光斑（α 14%/12%/10%）+ 7 组纯色光场色板（`Itv.PALETTES`：钴蓝/翡翠/石墨/琥珀/深青/梅紫/石板灰）/ `#F5F5F7` 主文（海报标题纯白 `#FFFFFF`）/ `#B6B6C4` 次文 / `#3D8BFF` 强调 / `#FF5A5A` 错误 |
+| 字号 | 时钟 36 Medium（字距 -2.5%）/ 行标题 21 Medium / 海报标题 22 Medium / 状态 15 Medium / 图标标签 14 Medium / 角标 11 Medium（系统内置 sans-serif-medium，应用禁自带字体） |
+| 栅格 | **统一 1120dp 网格**：推荐海报 256×144dp（严格 16:9，圆角 22dp）4×256+3×32 = 常用图标 160×96dp（tvOS 5:3，圆角 20dp）6×160+5×32 = **1120dp**；沟槽统一 32dp，货架标题与首卡左边缘零内缩对齐，行纵向留白 18dp；首页左右内边距 12dp + 5% 过扫描 |
+| 焦点 | **tvOS 浮起 + 72% 白细圆角边 + 标签浮现**：海报/图标放大 1.08x（设置磁贴/chip 1.06x、整行 1.02x），`translationZ` 12dp 柔影（`AppIconView` 的 outline 只覆盖 5:3 图标、不含标签槽），边框 72% 白（非焦点 12–14% 白）；「常用应用」行**仅焦点图标显示名称**（160ms 淡入，22dp 固定槽位不位移），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
+| 动效 | 焦点 200ms `cubic-bezier(.4,0,.2,1)`、标签淡入 160ms（Material standard）；按下 90ms；行进场 220ms 淡入 + 上移 12dp、逐行错峰 40ms；焦点滚动 250ms（`SmoothScrollView` / `RowList.SmoothRow`）；系统 animator scale=0 时全部跳过；T3/T4 不启用货架动效 |
 | 图标 | 24 网格线形图标（线宽 1.75、圆头圆角）；应用内 **Path 自绘**（`IconView` + `SvgPathParser`），启动图标为多密度 PNG，**禁用 VectorDrawable**（兼容 Android 4.x） |
 
 ## 目录
@@ -21,7 +21,7 @@ design/
   icons/ui/*.svg     23 个 24x24 线形图标（stroke=currentColor, fill=none）
   icons/app/*.svg    7 个 48x48 应用启动图标（圆角底 + 白色线形图形）
   bootanim/          开机动画说明 + preview.gif（54 帧 @30fps = 1.80s）
-  preview/           源码 1:1 复刻的 HTML 预览 + 16 张 1920x1080 截图 + overview.png（home = 时钟条 + 常用应用/推荐/应用三行）
+  preview/           源码 1:1 复刻的 HTML 预览 + 16 张 1920x1080 截图 + overview.png（home = 时钟条 + 推荐 16:9 海报行 / 常用应用 5:3 图标行；home-apps = 图标焦点标签浮现）
 ```
 
 ## 生成链（一条几何源，两处消费）
@@ -70,59 +70,55 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 同目录 `boot-verify.json` 是这一次启动的全部 19 项断言结果。截图里的时间、内存、`catalog 时间` 等是模拟器里的真实值，
 与 HTML 预览的示意值不同属正常。
 
-## 液态玻璃主题（本轮：透明液态玻璃 + 去臃肿文字）
+## Apple tvOS 主题（本轮：仿苹果比例与色彩海报，替换旧液态玻璃三行桌面）
+
+> 旧「液态玻璃」三行桌面的问题：方图标外再套一层玻璃外框（双层框、圆角相切）；推荐卡 240×140dp（12:7 非标准比例）底部混入 72% 黑色变脏橄榄/褐紫、重复挂「系统」胶囊；第三行直接露出 AOSP 彩色图标与英文截断名；行间距与左边距层层叠加。本轮按 Apple HIG / tvOS 重做，保留无第三方 UI 库、纯 Java View + Path 自绘约束。
 
 ### 设计决策摘要
 
 | 决策点 | 结论 |
 |--------|------|
-| 定位 | 深色客厅大屏的「液态玻璃」层：墨色底上铺靛/紫/青三枚柔光斑，所有面板是悬浮在光斑上的磨砂玻璃，焦点是同一块玻璃被强调色点亮，而不是换一块实色底 |
-| 字体 | 系统内置字体；主文 `#F5F5F7`、次文 `#B6B6C4`（焦点 `#E6E6F0`）；字号沿用 28 / 20（磁贴标题）/ 18 / 14 / 12 sp |
-| 配色 | 墨底 `#08080E` + 环境光斑 靛 `#3D6FFF` 26% / 紫 `#7A3DFF` 20% / 青 `#1FB6B0` 16%；玻璃白纱 14%→4% + 16% 白 1dp 边；焦点玻璃 强调色 40%→26% + 55% 白边；强调 `#3D8BFF`；错误 `#FF5A5A` |
-| 密度 | 每张推荐卡只剩「应用图标 + 类别胶囊 + 标题」三件；设置磁贴只剩「图标 + 名称」；说明句、副标题全部移除 |
-| 布局 | 桌面三行不变（常用应用 / 推荐 / 应用）；设置中心因去掉副标题改为 2 列等宽玻璃磁贴（最小高 92dp）；行组件保持整行玻璃条（16dp 圆角） |
-| 移动端 → 电视端 | 移动端液态玻璃依赖强背景模糊做「折射」；电视端（API 28 无 `RenderEffect` 背景模糊）改用**低透明度分级 + 顶部白纱 + 1dp 高光边**表达玻璃，在 3m 视距下以「边缘高光 + 焦点染色」承担层次，不依赖实时模糊 |
-| 动效性格 | 克制、短促：焦点仍是 180ms `cubic-bezier(.4,0,.2,1)` 放大 + 抬升，玻璃染色随焦点状态切换（无扫光/涟漪动画），按下 90ms 回弹 0.97x |
+| 定位 | Apple TV 主屏秩序：**上方 Top Shelf（16:9 推荐海报）+ 下方 tvOS 5:3 横版应用图标行**，两行列宽严格相等、左对齐；删除第三行「应用」杂乱货架（全部应用入口常驻常用应用行第 6 格） |
+| 海报比例 | `CardPoster` 256×144dp = **16:9**（严格电视内容宽画幅，4 张完整 + 第 5 张右缘露边提示可横滑），圆角 22dp |
+| 应用图标比例 | `AppIconView` 160×96dp = **5:3**（Apple HIG tvOS 图标 800×480 同比例，不是方形），圆角 20dp；**去掉外层玻璃框**，品牌色渐变底 + 居中 38dp 纯白 Path 图形（非 ITV 应用保留 64dp 圆角应用图标置于中性 slate 底上） |
+| 海报色彩 | **纯色光场 `Itv.posterArt`**：左深右中 7 组调色板 + 右上径向柔光晕（峰 α 0x6B≈42%，r=175dp）+ 底部暗角 scrim（α 0→0x9E≈62%）；**不再 72% 混黑、不再焦点染蓝**，聚焦只改描边为 72% 白、内容色场完全不变 |
+| 海报信息 | 左上 48dp 纯白 Path 大图标（无图形条目用 34sp Medium 首字母 monogram）+ 左下 22sp Medium 纯白标题（左距 22dp、底距 15dp）；Home 推荐卡**不挂「系统」胶囊**（badge GONE），商店卡保留类别胶囊但改为 65% 墨色小胶囊放右上 |
+| 标签策略 | 常用应用行 `setLabelOnFocusOnly(true)`：非焦点名称 alpha=0（保留 22dp 固定槽位与 text，uiautomator 可读、不跳动），聚焦 160ms 淡入纯白 14sp Medium；AppsActivity 与 T3/T4 紧凑网格 `always` 常显 |
+| 首页结构与默认焦点 | 时钟条（44dp 高，36sp Medium 时钟 + 15sp Medium 日期/状态，离线改中性灰不亮红）→ **推荐**（默认焦点第 1 张「升级」，焦点框内首个非空 text 为「升级」，命中 CI `HOME_FOCUS_TEXTS`）→ **常用应用**（5 个常用 + 全部应用）；按一次 DPAD_DOWN 到图标行，真机 `real-01` 拍海报焦点、`real-02` 拍 5:3 图标焦点与标签浮现 |
+| 色彩底座 | `COLOR_BASE = #0B0D12`；环境光斑 α 收敛到 0x24 / 0x1E / 0x1A（最亮像素 `rgb(15,22,36)`），把色彩留给卡片；设置/商店/维护等非海报卡片仍沿用玻璃令牌承载面板 |
 
-### 令牌（`Itv.java` 常量 == `scripts/render_preview.py`）
+### 关键令牌（`Itv.java` == `scripts/render_preview.py`）
 
-| 令牌 | 值 | 用途 |
-|------|----|------|
-| `COLOR_BASE` | `#08080E` | 环境光底墨色（各 Activity 根背景改为 `Itv.ambient()`） |
-| `AMBIENT_BLOB_INDIGO / VIOLET / TEAL` | `#423D6FFF` / `#337A3DFF` / `#291FB6B0` | 径向柔光斑：中心 (14%,2%) r=0.62·max / (96%,20%) r=0.52 / (62%,106%) r=0.66 |
-| `COLOR_GLASS_TOP / BOTTOM` | `#24FFFFFF` / `#0AFFFFFF` | 玻璃白纱 14% → 4%（`Itv.glass(c, r, false)`） |
-| `COLOR_GLASS_FOCUS_TOP / BOTTOM` | `#663D8BFF` / `#423D8BFF` | 焦点玻璃 强调 40% → 26%（`Itv.glass(c, r, true)`） |
-| `COLOR_GLASS_EDGE / EDGE_FOCUS` | `#29FFFFFF` / `#8CFFFFFF` | 1dp 高光边 16% / 焦点 55% |
-| `COLOR_GLASS_SOFT` | `#38000000` | 22% 墨色「图标井」：图标盒底，保证强调色线形图标 ≥ 3:1 |
-| `Itv.glassTinted` | 顶 `blend(tint,白,0.06/焦点0.16)` α 0xBD/0xCC，底 `blend(tint,黑,0.72)` α 0xCC | 海报卡染色玻璃：应用主色透出来，仍是半透明 |
-| `COLOR_TEXT2` / `COLOR_TEXT_ON_FOCUS` | `#B6B6C4` / `#E6E6F0` | 次文（玻璃提亮）/ 焦点玻璃上的次文 |
-| 圆角 | 推荐卡与设置磁贴 20dp、列表行 16dp、chip 12dp、图标井 10–14dp | `Itv.glass` / `glassTinted` 圆角参数 |
+| 令牌 / 常量 | 值 | 用途 |
+|-------------|----|------|
+| `COLOR_BASE` | `#0B0D12` | 深空墨底（所有 Activity `Itv.ambient()`） |
+| `AMBIENT_BLOB_INDIGO / VIOLET / TEAL` | `#242A4C8F` / `#1E4A347A` / `#1A1F5E68` | 低饱和径向光斑，中心 (14%,2%) r=0.62·max / (96%,20%) r=0.52 / (62%,106%) r=0.66 |
+| `PALETTES`（`Itv.paletteFor(pkg/seed)`） | 0 钴蓝 `#16489E/#2A6FDB/#7CC2FF` · 1 翡翠 `#0B6447/#118F67/#6BE8B8` · 2 石墨 `#2C3039/#4D5563/#B8C6DA` · 3 琥珀 `#853808/#BA5A11/#FFB663` · 4 深青 `#0A4E66/#0E7594/#62DEF5` · 5 梅紫 `#48207A/#733EC2/#C79BFF` · 6 石板 `#272C37/#3E4759/#A9BBD9` | 6 个系统应用固定映射（升级/商店/设置/维护/诊断/向导），其他包哈希到 0–6，null seed 用 6 号石板（「全部应用」）；每项为 (deep, mid, glow) |
+| `Itv.glyphFor(pkg)` | ota→upgrade, store→bag, settings→gear, maintainer→shield, diag→pulse, setup→sliders | 海报/图标共用的白色 Path 图形名 |
+| `CardPoster` 常量 | `WIDTH_DP=256, HEIGHT_DP=144, RADIUS_DP=22` | 16:9 海报 |
+| `AppIconView` 常量 | `ICON_W_DP=160, ICON_H_DP=96, LABEL_SLOT_DP=22, RADIUS_DP=20` | 5:3 图标 + 固定标签槽（自然总高 126dp） |
+| `GRID_GAP_DP` / `FOCUS_SCALE_CARD` / `ANIM_FOCUS` / `ANIM_LABEL` | 32dp / 1.08f / 200ms / 160ms | 统一货架沟槽与 tvOS 动效 |
 
-### 对比度（`tests/test_ui_contrast.py`，按最亮环境光像素实算）
+### 对比度（`tests/test_ui_contrast.py` 直接从 `Itv.java` 读色合成实算）
 
-模型：在 1920×1080 画布上按 `Itv.ambient()` 的实际径向衰减逐点求最亮像素（靛斑左上角 → `rgb(22,35,76)`，L=0.0189），再叠加白纱 14% 玻璃，或直接叠 40% 强调色焦点玻璃（`Itv.glass(focused=true)` 是强调色 40%→26% 渐变直接盖在环境光上、不叠白纱）后计算 WCAG 对比度：
+模型与 Java 完全一致：`poster_pixel` 按 (deep→mid 线性插值) + 右上光晕（0x6B 峰 α，175dp 半径线性衰减）+ 全高 scrim（0→0x9E 随 y 线性），对全部 7 组色板逐像素扫描图标区、标题区、胶囊区；`iconPlatter` 按 mid→deep 顶底渐变扫描图形区。聚焦与非聚焦海报内层颜色完全一致，仅描边 14% 白→72% 白。
 
-| 组合 | 对比度 | 要求 |
+| 组合（7 组色板最差值 / 最亮环境光 `rgb(15,22,36)`） | 对比度 | 要求 |
 |------|--------|------|
-| TEXT / TEXT2 直接落在最亮环境光上 | 13.99 / 7.60 | ≥ 4.5 |
-| TEXT / TEXT2 落在玻璃顶面（最亮处） | 9.06 / 4.92 | ≥ 4.5 |
-| TEXT2 落在玻璃底面 | 6.79 | ≥ 4.5 |
-| 强调色图标落在图标井（玻璃顶 + 22% 墨） | 3.71 | ≥ 3.0 |
-| 焦点玻璃（顶停靠点最亮处）上 TEXT / TEXT_ON_FOCUS | 7.50 / 6.59 | ≥ 4.5 |
-| 焦点玻璃上未提亮的 TEXT2 | 4.07（故焦点态次文切到 TEXT_ON_FOCUS） | 说明 |
-| 染色玻璃海报 标题（顶/底/焦点） | 8.67 / 16.41 / 6.55 | ≥ 4.5 |
-| 海报类别胶囊白字 | ≥ 5.45 | ≥ 4.5 |
-| 主按钮深字 on 强调 `#3D8BFF` / 焦点白底深字 | 6.03 / 18.0 | ≥ 4.5 |
+| 海报纯白 Path 图标区（x24–72, y28–80） | **7.15:1** | ≥ 4.5 |
+| 海报纯白标题区（x22–234, y100–132） | **8.42:1** | ≥ 4.5 |
+| 商店类别胶囊（65% 墨底 `(11,14,20)` 叠色场上白字） | **11.17:1** | ≥ 4.5 |
+| 5:3 图标 38dp 纯白 Path 图形区（渐变 platter） | **4.72:1** | ≥ 4.5（图形规范 3:1 亦远超） |
+| 72% 白焦点细边对最亮环境光 | **9.70:1** | ≥ 3.0 |
+| 环境光上 TEXT / TEXT2 / ERROR | **16.63 / 9.04 / 5.92** | ≥ 4.5 |
+| 玻璃面板（顶面）TEXT / TEXT2；焦点玻璃上 TEXT / TEXT_ON_FOCUS | **11.0 / 5.97；8.77 / 7.71** | ≥ 4.5 |
 
-> 实现说明：Android API 28 没有 `RenderEffect` 背景模糊，真机上的「玻璃」= 低透明度白纱渐变 + 1dp 高光边 + 环境光斑透出（`Itv.ambient` / `glass` / `glassTinted`）；HTML 预览额外加 `backdrop-filter: blur(22px) saturate(140%)` 以模拟同一效果，二者令牌一致。上方三星以上设备（API 31+）如需真实模糊可在 `Itv.glass` 里按 `Build.VERSION.SDK_INT` 追加 `RenderEffect`，本轮未做。
+### 其他同步改动
 
-### 去掉的文字（组件级）
-
-- `CardPoster`：删除 12sp 说明行与 `subtitle()` / `setSubtitle()`，只剩 图标 + 类别胶囊 + 标题（`AppRepository` 删掉 `DESCRIPTIONS` / `Entry.desc` / `description()`；商店海报用类别做胶囊）。
-- `SettingTile`：删除副标题（`SettingTile(c, icon, title)`），标题提到 20sp 粗体，圆角 20dp，图标井 + 强调色图标；`SettingsActivity.SECTIONS` 缩为 `{key, title, icon}`。
-- `SettingRow` / `OptionRow` / `AppIconView` / `StateView` / `Osd` / `HomeActivity` 信号源 chip / `SourceActivity` / `SetupActivity`：全部换成玻璃底，行/弹层/提示统一用 `Itv.glass`。
-- 首启向导第 1 步去掉两段长说明（"一套代码 · 四家 SoC…"标语与"硬件不支持…"免责句），只留标题 + 一句"5 步完成，约 1 分钟。"；系统升级页去掉"校验顺序：SHA-256 → 签名 →…"的开发者向说明行（校验仍照常执行，结果落在"最近结果"行）。
-- 焦点圆角被裁真因与修复：上一版真机截图里焦点磁贴/行是方形边、左右高光边消失——不是玻璃画错了，而是焦点放大 1.02–1.06x 后超出布局盒的部分被父容器默认的 `clipToPadding=true` 在内容盒边界裁掉（圆角刚好落在被裁区域）。新增 `Itv.allowOverflow(view)`（`clipChildren=false` + `clipToPadding=false`），在 `SettingRow.container()`、`Itv.applyOverscan()` 以及各页面 sv/col/row/bar 上统一调用；同时用 `Itv.noFocusHighlight(view)` 关掉 API 26+ 平台的矩形默认焦点高亮（`FocusFrame.bind`、`Itv.focusScale`、`AppIconView` 构造里自动调用），焦点完全由圆角焦点玻璃承担。
+- 删除 `Itv.TILE_COLORS`、`tileColor()`、`glassTinted()`（全仓无残留调用），消灭 72% 混黑脏色来源。
+- 商店 `StoreActivity` 海报改为无 glyph 走首字母 monogram（`CardPoster` 第 3 参 `glyphName=null`），右上保留类别胶囊（墨色磨砂小胶囊）。
+- `RowList` 横向 padding 归零（标题与首卡左缘对齐，消除以往 10/12dp 叠加偏移），纵向 padding 18dp 容纳 1.08x 放大与 12dp 阴影；`FocusFrame` 阴影由组件自身 outline 提供（`AppIconView` 自定义 `OutlineProvider` 只圈 5:3 图标矩形，标签下方无矩形暗框）。
+- 历史「液态玻璃」章节已由本节替换；下方「上一轮 UI 修订」保留为历史决策记录（其中 240×140、1.10x、无边框描边、20dp 间距等已被本节取代）。
 
 ## 上一轮 UI 修订（针对评审 5 条意见）
 

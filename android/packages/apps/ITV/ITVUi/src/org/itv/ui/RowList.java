@@ -8,13 +8,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * A TV shelf: title (18sp bold) + horizontal row of cards. Layout follows the Android TV card
- * spacing token (20dp between cards, 16dp between app tiles); the scroll view carries 10dp inner
- * padding top/bottom/left/right so a focused card scaled 1.10x (overflow <= 7dp) is never clipped,
- * and scrolls smoothly (250ms) so the focused card can never end up under the shelf edge.
+ * A TV shelf: medium-weight section title (21sp) + horizontal row. Horizontal inner padding is 0 so
+ * the title and the first card share the exact left edge (Apple HIG grid discipline); vertical inner
+ * padding (18dp) gives a 1.08x focused target room to lift without clipping. Callers space items with
+ * the shared 32dp gutter (Itv.GRID_GAP_DP).
  */
 public final class RowList extends LinearLayout {
-    public static final int PAD_DP = 10;
+    public static final int V_PAD_DP = 18;
     private final LinearLayout items;
     private final SmoothRow scroll;
     private final TextView title;
@@ -24,20 +24,20 @@ public final class RowList extends LinearLayout {
         setOrientation(VERTICAL);
         setClipChildren(false);
         setClipToPadding(false);
-        title = Itv.text(c, titleText, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, true);
+        title = Itv.mediumText(c, titleText, Itv.SP_SECTION, Itv.COLOR_TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.leftMargin = Itv.dp(c, PAD_DP + 2);
-        tlp.bottomMargin = Itv.dp(c, 4);
+        tlp.leftMargin = 0;
+        tlp.bottomMargin = Itv.dp(c, 14);
         addView(title, tlp);
 
         scroll = new SmoothRow(c);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setHorizontalFadingEdgeEnabled(false);
         scroll.setClipChildren(false);
         scroll.setClipToPadding(false);
         scroll.setSmoothScrollingEnabled(true);
-        int pad = Itv.dp(c, PAD_DP);
-        scroll.setPadding(pad, pad, pad, pad);
+        scroll.setPadding(0, Itv.dp(c, V_PAD_DP), 0, Itv.dp(c, V_PAD_DP));
         items = new LinearLayout(c);
         items.setOrientation(HORIZONTAL);
         items.setClipChildren(false);
@@ -48,7 +48,7 @@ public final class RowList extends LinearLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Adds a card at the default scale (1.10 for cards/tiles) and returns the wrapped content. */
+    /** Adds a card at the default scale (1.08 cards/icons) and returns the wrapped content. */
     public View addItem(View content, int widthDp, int heightDp, int gapDp) {
         return addItem(content, widthDp, heightDp, gapDp, Itv.FOCUS_SCALE_CARD);
     }

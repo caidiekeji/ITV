@@ -2,6 +2,7 @@ package org.itv.ui;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -11,98 +12,119 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 80dp app tile with label underneath (Android TV app-row density): accepts a real Drawable from
- * PackageManager, a Path icon name (e.g. the "全部应用" entry) or neither (monogram fallback).
- * Focus is a tonal tile (COLOR_OVERLAY) + white label; the scale/lift comes from FocusFrame.
+ * tvOS app icon lockup: landscape 5:3 rounded-rectangle icon (160x96dp, radius 20dp) with a
+ * concentric white specular rim on focus and NO enclosing glass box. ITV built-ins draw a pure
+ * colour gradient + centred 38dp white Path glyph; third-party Drawables sit as a rounded 64dp
+ * icon inside a graphite platter (AppsActivity grid). On the Home shelf (labelOnFocusOnly=true)
+ * the label sits in a fixed 22dp slot and fades in only for the focused icon, exactly like tvOS 17.
  */
 public final class AppIconView extends LinearLayout {
-    public static final int ICON_DP = 80;
+    public static final int ICON_W_DP = 160;
+    public static final int ICON_H_DP = 96;
+    public static final int LABEL_SLOT_DP = 22;
+    private static final int RADIUS_DP = 20;
 
     private final FrameLayout iconBox;
     private final TextView label;
+    private final int[] palette;
+    private boolean labelOnFocusOnly;
+    private boolean focused;
 
-    public AppIconView(Context c, String labelText, Drawable drawable, int fallbackColor) {
-        this(c, labelText, drawable, fallbackColor, null);
+    public static AppIconView forApp(Context c, String labelText, String pkg, Drawable drawable) {
+        String glyph = Itv.glyphFor(pkg);
+        if (glyph != null) {
+            return new AppIconView(c, labelText, glyph, null, Itv.paletteFor(pkg));
+        }
+        return new AppIconView(c, labelText, null, drawable, Itv.neutralPalette());
     }
 
-    /** Path-icon tile: no app drawable, a 24-grid path icon (e.g. "apps") centred in a tonal box. */
-    public AppIconView(Context c, String labelText, String iconName, int boxColor) {
-        this(c, labelText, null, boxColor, iconName);
+    public static AppIconView forGlyph(Context c, String labelText, String glyphName, String seed) {
+        return new AppIconView(c, labelText, glyphName, null, Itv.paletteFor(seed));
     }
 
-    private AppIconView(Context c, String labelText, Drawable drawable, int fallbackColor, String iconName) {
+    private AppIconView(Context c, String labelText, String glyphName, Drawable drawable, int[] palette) {
         super(c);
+        this.palette = palette;
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
         Itv.noFocusHighlight(this);
         setFocusable(true);
         setFocusableInTouchMode(true);
-        setPadding(Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6), Itv.dp(c, 6));
-        setBackground(Itv.roundRect(0x00000000, 16, c));
+        setBackgroundColor(Color.TRANSPARENT);
 
         iconBox = new FrameLayout(c);
-        int size = Itv.dp(c, ICON_DP);
-        iconBox.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        if (drawable != null) {
-            ImageView iv = new ImageView(c);
-            iv.setLayoutParams(new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setImageDrawable(drawable);
-            iconBox.addView(iv);
-        } else if (iconName != null) {
-            iconBox.setBackground(Itv.roundRect(fallbackColor, 20, c));
-            IconView glyph = PathIcons.view(c, iconName, 36, Itv.COLOR_ACCENT);
+        iconBox.setBackground(Itv.iconPlatter(c, RADIUS_DP, palette, false));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                Itv.dp(c, ICON_W_DP), Itv.dp(c, ICON_H_DP));
+        addView(iconBox, blp);
+        // Elevation shadow outline covers ONLY the 5:3 icon (never the transparent label slot below).
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(android.view.View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), iconBox.getBottom(),
+                        Itv.dp(view.getContext(), RADIUS_DP));
+            }
+        });
+
+        if (glyphName != null) {
+            IconView glyph = new IconView(c, glyphName, 38, Color.WHITE);
             FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
             glp.gravity = Gravity.CENTER;
             iconBox.addView(glyph, glp);
-        } else {
-            iconBox.setBackground(Itv.roundRect(fallbackColor, 20, c));
+        } else if (drawable != null) {
             ImageView iv = new ImageView(c);
-            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(
-                    Itv.dp(c, 40), Itv.dp(c, 40));
+            int box = Itv.dp(c, 64);
+            iv.setBackground(Itv.roundRect(0xFF1D212B, 14, c));
+            iv.setClipToOutline(true);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setImageDrawable(drawable);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(box, box);
             ilp.gravity = Gravity.CENTER;
-            iv.setImageDrawable(glyph(c, labelText));
             iconBox.addView(iv, ilp);
         }
-        addView(iconBox);
 
-        label = Itv.text(c, labelText == null ? "" : labelText, Itv.SP_CAPTION, Itv.COLOR_TEXT2, false);
+        label = Itv.mediumText(c, labelText == null ? "" : labelText, Itv.SP_ICON_LABEL, Color.WHITE);
         label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
+        label.setIncludeFontPadding(false);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Itv.dp(c, 100), LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Itv.dp(c, 6);
-        addView(label, lp);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                Itv.dp(c, ICON_W_DP), Itv.dp(c, LABEL_SLOT_DP));
+        llp.topMargin = Itv.dp(c, 8);
+        addView(label, llp);
 
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
             public void onFocusChange(android.view.View v, boolean hasFocus) {
-                setBackground(hasFocus ? Itv.glass(getContext(), 18, false) : Itv.roundRect(0x00000000, 18, getContext()));
-                label.setTextColor(hasFocus ? Itv.COLOR_TEXT : Itv.COLOR_TEXT2);
+                focused = hasFocus;
+                iconBox.setBackground(Itv.iconPlatter(getContext(), RADIUS_DP, palette, hasFocus));
+                updateLabel(hasFocus);
             }
         });
+        updateLabel(false);
     }
 
-    /** Simple path-drawn monogram so no VectorDrawable / external asset is needed (FR-14). */
-    private static Drawable glyph(Context c, String text) {
-        String ch = (text == null || text.isEmpty()) ? "?" : text.substring(0, 1).toUpperCase();
-        int s = Itv.dp(c, 40);
-        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
-        android.graphics.Paint p = new android.graphics.Paint(PaintFlags.ANTI);
-        p.setColor(Color.WHITE);
-        p.setTextSize(s * 0.62f);
-        p.setFakeBoldText(true);
-        p.setTextAlign(android.graphics.Paint.Align.CENTER);
-        android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
-        cv.drawText(ch, s / 2f, s / 2f - (fm.ascent + fm.descent) / 2f, p);
-        return new android.graphics.drawable.BitmapDrawable(c.getResources(), bmp);
+    /** Home mode: only the focused icon reveals its name (tvOS 17 behaviour, zero height shift). */
+    public AppIconView setLabelOnFocusOnly(boolean on) {
+        this.labelOnFocusOnly = on;
+        updateLabel(focused);
+        return this;
     }
 
-    private static final class PaintFlags {
-        static final int ANTI = android.graphics.Paint.ANTI_ALIAS_FLAG;
+    private void updateLabel(boolean hasFocus) {
+        if (labelOnFocusOnly) {
+            label.setTextColor(Color.WHITE);
+            float target = hasFocus ? 1f : 0f;
+            if (Itv.motionEnabled(getContext())) {
+                label.animate().alpha(target).setDuration(Itv.ANIM_LABEL).start();
+            } else {
+                label.setAlpha(target);
+            }
+        } else {
+            label.setAlpha(1f);
+            label.setTextColor(hasFocus ? Color.WHITE : Itv.COLOR_TEXT2);
+        }
     }
 
     public void setLabel(String s) {

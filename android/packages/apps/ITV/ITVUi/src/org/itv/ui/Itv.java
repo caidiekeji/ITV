@@ -32,7 +32,7 @@ public final class Itv {
     // ---- Liquid-glass theme (see design/README.md「液态玻璃主题」).
     // Surfaces are translucent frosted glass over an ambient light backdrop (ink + 3 soft radial
     // blobs); depth comes from a 1dp specular edge + a vertical white sheen, never a solid fill.
-    public static final int COLOR_BASE = 0xFF08080E;              // backdrop ink behind the glass
+    public static final int COLOR_BASE = 0xFF0B0D12;              // tvOS-like deep-space backdrop
     public static final int COLOR_GLASS_SOFT = 0x38000000;        // 22% ink well behind icon glyphs
     public static final int COLOR_GLASS_EDGE = 0x29FFFFFF;        // 16% white hairline specular edge
     public static final int COLOR_GLASS_EDGE_FOCUS = 0x8CFFFFFF;  // 55% white edge on focus
@@ -40,10 +40,17 @@ public final class Itv {
     public static final int COLOR_GLASS_BOTTOM = 0x0AFFFFFF;      // 4% white (bottom)
     public static final int COLOR_GLASS_FOCUS_TOP = 0x663D8BFF;   // 40% accent tint (top)
     public static final int COLOR_GLASS_FOCUS_BOTTOM = 0x423D8BFF;// 26% accent tint (bottom)
-    public static final int AMBIENT_BLOB_INDIGO = 0x423D6FFF;     // 26% indigo, top-left
-    public static final int AMBIENT_BLOB_VIOLET = 0x337A3DFF;     // 20% violet, right
-    public static final int AMBIENT_BLOB_TEAL = 0x291FB6B0;       // 16% teal, bottom
+    // Calm, low-saturation ambient light so the colourful posters/icons carry the colour (not the wallpaper).
+    public static final int AMBIENT_BLOB_INDIGO = 0x242A4C8F;     // 14% slate blue, top-left
+    public static final int AMBIENT_BLOB_VIOLET = 0x1E4A347A;     // 12% muted plum, right
+    public static final int AMBIENT_BLOB_TEAL = 0x1A1F5E68;       // 10% deep teal-slate, bottom
     public static final int SP_TILE_TITLE = 20;                   // settings hub tile title (no subtitle)
+    public static final int SP_CLOCK = 36;
+    public static final int SP_SECTION = 21;                      // shelf header
+    public static final int SP_POSTER_TITLE = 22;                 // 16:9 poster bottom-left title
+    public static final int SP_STATUS = 15;                       // clock-bar date / status / chip
+    public static final int SP_CARD_BADGE = 11;                   // optional category pill (Store)
+    public static final int SP_ICON_LABEL = 14;                   // tvOS 5:3 icon label
 
     public static final int SP_TITLE = 28;
     public static final int SP_SUBTITLE = 18;
@@ -54,24 +61,34 @@ public final class Itv {
     public static final int ANIM_MID = 150;
     public static final int ANIM_SLOW = 200;
 
-    // Motion tokens (see design/README.md): focus = Android TV "scale + glow" indication, no outline.
-    public static final float FOCUS_SCALE_CARD = 1.10f;   // posters / app tiles (Android TV scale set 1.025/1.05/1.1)
+    // Motion tokens: tvOS-like gentle lift (scale + soft shadow; focused icon adds a crisp white rim).
+    public static final float FOCUS_SCALE_CARD = 1.08f;   // 16:9 posters & 5:3 app icons
     public static final float FOCUS_SCALE_TILE = 1.06f;   // settings hub tiles (2-column grid)
-    public static final float FOCUS_SCALE_CHIP = 1.06f;   // clock-bar chips
+    public static final float FOCUS_SCALE_CHIP = 1.05f;   // clock-bar pill
     public static final float FOCUS_SCALE_ROW = 1.02f;    // full-width list rows
     public static final float FOCUS_PRESSED = 0.97f;      // D-pad center held down
-    public static final int FOCUS_LIFT_DP = 8;            // elevation (Android TV glow range 2-32dp)
-    public static final int ANIM_FOCUS = 180;             // Material standard (begin & end on screen), 200ms class
+    public static final int FOCUS_LIFT_DP = 12;           // soft elevation shadow on lift
+    public static final int ANIM_FOCUS = 200;             // smooth 200ms lift, 0ms start delay
+    public static final int ANIM_LABEL = 160;             // icon label fade in/out
     public static final int ANIM_PRESS = 90;              // press feedback starts within 150ms
     public static final int ANIM_ENTER = 220;             // row reveal on home load
     public static final int ANIM_ENTER_STAGGER = 40;      // per-row stagger
 
+    public static final int GRID_GAP_DP = 32;             // shared gutter: 4x256 + 3x32 = 6x160 + 5x32 = 1120dp
+
     public static final String PREFS = "itv";
     public static final String KEY_OVERSCAN = "itv_overscan_percent";
 
-    private static final int[] TILE_COLORS = {
-            0xFF1E3A5F, 0xFF3B2F63, 0xFF1F4E46, 0xFF5A3A22, 0xFF4A2840, 0xFF2A3F5A,
-            0xFF3F4A22, 0xFF502D2D, 0xFF1D4652, 0xFF45355B, 0xFF2F4B3A, 0xFF55462A
+    // Apple-style pure colour fields: {deep (left), mid (right), glow (upper-right bloom)}.
+    // White glyph/title contrast is formula-checked in tests/test_ui_contrast.py.
+    private static final int[][] PALETTES = {
+            {0xFF16489E, 0xFF2A6FDB, 0xFF7CC2FF}, // cobalt — upgrade
+            {0xFF0B6447, 0xFF118F67, 0xFF6BE8B8}, // emerald — store
+            {0xFF2C3039, 0xFF4D5563, 0xFFB8C6DA}, // graphite — settings
+            {0xFF853808, 0xFFBA5A11, 0xFFFFB663}, // amber — maintainer
+            {0xFF0A4E66, 0xFF0E7594, 0xFF62DEF5}, // deep cyan — diagnostics
+            {0xFF48207A, 0xFF733EC2, 0xFFC79BFF}, // plum — setup wizard
+            {0xFF272C37, 0xFF3E4759, 0xFFA9BBD9}  // slate — all apps / neutral
     };
 
     private Itv() {
@@ -86,9 +103,43 @@ public final class Itv {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.getResources().getDisplayMetrics());
     }
 
-    public static int tileColor(String seed) {
-        int h = seed == null ? 0 : seed.hashCode();
-        return TILE_COLORS[Math.abs(h) % TILE_COLORS.length];
+    /** 24-grid white Path glyph for a built-in ITV package (null for third-party apps). */
+    public static String glyphFor(String pkg) {
+        if (pkg == null) {
+            return null;
+        }
+        switch (pkg) {
+            case "org.itv.ota": return "upgrade";
+            case "org.itv.store": return "bag";
+            case "org.itv.settings": return "gear";
+            case "org.itv.maintainer": return "shield";
+            case "org.itv.diag": return "pulse";
+            case "org.itv.setup": return "sliders";
+            default: return null;
+        }
+    }
+
+    /** Deterministic curated palette for a package / seed. */
+    public static int[] paletteFor(String seed) {
+        if (seed == null) {
+            return PALETTES[6];
+        }
+            switch (seed) {
+                case "org.itv.ota": return PALETTES[0];
+                case "org.itv.store": return PALETTES[1];
+                case "org.itv.settings": return PALETTES[2];
+                case "org.itv.maintainer": return PALETTES[3];
+                case "org.itv.diag": return PALETTES[4];
+                case "org.itv.setup": return PALETTES[5];
+                default: break;
+            }
+        int h = seed.hashCode();
+        return PALETTES[(h & 0x7FFFFFFF) % PALETTES.length];
+    }
+
+    /** Neutral graphite palette (index 6) for "all apps" / non-branded icon boxes. */
+    public static int[] neutralPalette() {
+        return PALETTES[6];
     }
 
     public static int blend(int base, int over, float ratio) {
@@ -153,19 +204,44 @@ public final class Itv {
                 new android.graphics.drawable.Drawable[]{fill, edge});
     }
 
-    /** Tinted liquid glass for poster cards: the app's tint glows through the frosted surface. */
-    public static android.graphics.drawable.Drawable glassTinted(Context c, float radiusDp, int tint,
-                                                                 boolean focused) {
-        int top = blend(tint, Color.WHITE, focused ? 0.16f : 0.06f);
-        int bottom = blend(tint, Color.BLACK, 0.72f);
-        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{withAlpha(top, focused ? 0xCC : 0xBD), withAlpha(bottom, 0xCC)});
+    /**
+     * Apple TV+ style poster artwork: pure left-to-right colour field (deep -> mid) + upper-right
+     * radial light bloom + bottom-only ink scrim + hairline specular rim. The fill NEVER turns
+     * black-mixed olive or blue-on-focus: focus keeps the artwork intact and only sharpens the rim
+     * (the lift/scale shadow comes from FocusFrame), so title contrast is identical in both states.
+     */
+    public static android.graphics.drawable.Drawable posterArt(Context c, float radiusDp, int[] pal,
+                                                               boolean focused) {
         float r = dp(c, radiusDp);
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{pal[0], pal[1]});
+        base.setCornerRadius(r);
+        GradientDrawable glow = radialBlob(withAlpha(pal[2], 0x6B), 0.92f, -0.05f, dp(c, 175));
+        glow.setCornerRadius(r);
+        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0x9E000000});
+        scrim.setCornerRadius(r);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(Color.TRANSPARENT);
+        edge.setCornerRadius(r);
+        edge.setStroke(Math.max(2, Math.round(dp(c, focused ? 1.5f : 1f))),
+                focused ? 0xB8FFFFFF : 0x24FFFFFF);
+        return new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{base, glow, scrim, edge});
+    }
+
+    /** tvOS 5:3 app icon platter: bright-top/deep-bottom gradient + concentric rim (white 72% on focus). */
+    public static android.graphics.drawable.Drawable iconPlatter(Context c, float radiusDp, int[] pal,
+                                                                 boolean focused) {
+        float r = dp(c, radiusDp);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{pal[1], pal[0]});
         fill.setCornerRadius(r);
         GradientDrawable edge = new GradientDrawable();
         edge.setColor(Color.TRANSPARENT);
         edge.setCornerRadius(r);
-        edge.setStroke(Math.max(2, dp(c, 1)), focused ? COLOR_GLASS_EDGE_FOCUS : COLOR_GLASS_EDGE);
+        edge.setStroke(Math.max(2, Math.round(dp(c, focused ? 1.5f : 1f))),
+                focused ? 0xB8FFFFFF : 0x1FFFFFFF);
         return new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{fill, edge});
     }
@@ -194,6 +270,13 @@ public final class Itv {
             t.setTypeface(Typeface.DEFAULT_BOLD);
         }
         t.setLineSpacing(0, 1.1f);
+        return t;
+    }
+
+    /** Medium-weight (500) text: the SF Pro / tvOS hierarchy voice without heavy bold blocks. */
+    public static TextView mediumText(Context c, String s, int spSize, int color) {
+        TextView t = text(c, s, spSize, color, false);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
     }
 

@@ -38,17 +38,16 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * ITV Launcher (FR-02): clock bar + three shelves that fit one 1080p screen without scrolling —
- * 常用应用 (frequency-ranked app tiles, default focus) / 推荐 (illustrated 240x140dp cards) /
- * 应用 (all apps + 全部应用 entry). Tier T3/T4 keep the compact 4-column icon grid.
- * Focus is never lost: root key dispatch re-focuses a default item whenever nothing is focused.
+ * ITV Launcher (FR-02), Apple tvOS layout: clock bar + two aligned shelves on one 1120dp grid
+ * (32dp gutters, 4x256 + 3x32 = 6x160 + 5x32 = 1120dp) —
+ * 推荐: four exact 16:9 (256x144dp) colour-field posters visible + a 5th peeking from the right;
+ * 常用应用: six tvOS 5:3 landscape icons (5 frequent + 全部应用), labels shown only on focus.
+ * Default focus is the first 推荐 poster, so D-pad DOWN moves cleanly into 常用应用.
+ * Full app list lives behind 全部应用 (AppsActivity). Tier T3/T4 keep the compact 4-column grid.
  */
 public final class HomeActivity extends Activity {
-    private static final int FREQUENT_LIMIT = 6;
+    private static final int FREQUENT_LIMIT = 5;
     private static final int RECOMMEND_LIMIT = 6;
-    private static final int TILE_W_DP = 112;
-    private static final int TILE_GAP_DP = 16;
-    private static final int CARD_GAP_DP = 20;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private StateView state;
@@ -120,6 +119,8 @@ public final class HomeActivity extends Activity {
             }
             buildHome();
             SmoothScrollView scroll = new SmoothScrollView(this);
+            Itv.allowOverflow(scroll);
+            Itv.allowOverflow(state);
             scroll.addView(home, new SmoothScrollView.LayoutParams(
                     SmoothScrollView.LayoutParams.MATCH_PARENT, SmoothScrollView.LayoutParams.WRAP_CONTENT));
             state.showReady(scroll);
@@ -170,36 +171,16 @@ public final class HomeActivity extends Activity {
         home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
         Itv.allowOverflow(home);
-        home.setPadding(Itv.dp(this, 24), Itv.dp(this, 8), Itv.dp(this, 24), Itv.dp(this, 8));
+        // 5% overscan already supplies 96px side margins; +12dp keeps >=53dp safe zone at 0% overscan too.
+        home.setPadding(Itv.dp(this, 12), Itv.dp(this, 8), Itv.dp(this, 12), Itv.dp(this, 8));
 
         home.addView(buildClockBar());
 
         if (!compact) {
-            RowList frequent = new RowList(this, "常用应用");
-            for (AppRepository.Entry e : AppRepository.frequent(this, apps, FREQUENT_LIMIT)) {
-                View tile = appTile(e);
-                frequent.addItem(tile, TILE_W_DP, -1, TILE_GAP_DP);
-                if (defaultFocus == null) {
-                    defaultFocus = tile;
-                }
-            }
-            // "全部应用" closes the 常用应用 shelf: visible on the first screen (7 x 128dp < 1104dp)
-            AppIconView all = new AppIconView(this, "全部应用", "apps", Itv.COLOR_OVERLAY);
-            all.setClickable(true);
-            all.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this, AppsActivity.class));
-                }
-            });
-            frequent.addItem(all, TILE_W_DP, -1, TILE_GAP_DP);
-            addRow(frequent, 10);
-
             RowList posters = new RowList(this, "推荐");
             for (AppRepository.Entry e : AppRepository.recommended(apps, RECOMMEND_LIMIT)) {
                 final AppRepository.Entry app = e;
-                CardPoster p = new CardPoster(this, e.label, e.system ? "系统" : "应用",
-                        Itv.tileColor(e.pkg), e.icon);
+                CardPoster p = new CardPoster(this, e.label, null, Itv.glyphFor(e.pkg), e.pkg);
                 p.setTag(e.pkg);
                 p.setClickable(true);
                 p.setOnClickListener(new View.OnClickListener() {
@@ -208,17 +189,31 @@ public final class HomeActivity extends Activity {
                         launch(app);
                     }
                 });
-                posters.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, CARD_GAP_DP);
+                posters.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, Itv.GRID_GAP_DP);
+                if (defaultFocus == null) {
+                    defaultFocus = p;
+                }
             }
-            addRow(posters, 10);
+            addRow(posters, 28);
 
-            RowList appRow = new RowList(this, "应用");
-            for (AppRepository.Entry e : apps) {
-                appRow.addItem(appTile(e), TILE_W_DP, -1, TILE_GAP_DP);
+            // Six 5:3 icons on the exact same 1120dp grid: 6x160 + 5x32 = 1120dp.
+            RowList frequent = new RowList(this, "常用应用");
+            for (AppRepository.Entry e : AppRepository.frequent(this, apps, FREQUENT_LIMIT)) {
+                frequent.addItem(appTile(e), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
             }
-            addRow(appRow, 4);
+            AppIconView all = AppIconView.forGlyph(this, "全部应用", "apps", null);
+            all.setLabelOnFocusOnly(true);
+            all.setClickable(true);
+            all.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, AppsActivity.class));
+                }
+            });
+            frequent.addItem(all, AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
+            addRow(frequent, 28);
         } else {
-            // T3/T4 compact: 4-column grid of 80dp icons (no shelves).
+            // T3/T4 compact: 4-column grid of 5:3 icons (labels always shown, no shelves).
             LinearLayout grid = new LinearLayout(this);
             grid.setOrientation(LinearLayout.VERTICAL);
             Itv.allowOverflow(grid);
@@ -232,8 +227,8 @@ public final class HomeActivity extends Activity {
                             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                 }
                 AppRepository.Entry e = apps.get(i);
-                View tile = appTile(e);
-                FocusFrame ff = FocusFrame.wrap(this, tile, Itv.FOCUS_SCALE_TILE);
+                View tile = AppIconView.forApp(this, e.label, e.pkg, e.icon);
+                FocusFrame ff = FocusFrame.wrap(this, tile, Itv.FOCUS_SCALE_CARD);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 lp.topMargin = Itv.dp(this, 10);
                 lp.bottomMargin = Itv.dp(this, 10);
@@ -244,7 +239,7 @@ public final class HomeActivity extends Activity {
             }
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            glp.topMargin = Itv.dp(this, 12);
+            glp.topMargin = Itv.dp(this, 18);
             home.addView(grid, glp);
         }
     }
@@ -257,7 +252,7 @@ public final class HomeActivity extends Activity {
     }
 
     private View appTile(final AppRepository.Entry e) {
-        AppIconView icon = new AppIconView(this, e.label, e.icon, Itv.tileColor(e.pkg));
+        AppIconView icon = AppIconView.forApp(this, e.label, e.pkg, e.icon).setLabelOnFocusOnly(true);
         icon.setTag(e.pkg);
         icon.setClickable(true);
         icon.setOnClickListener(new View.OnClickListener() {
@@ -279,41 +274,44 @@ public final class HomeActivity extends Activity {
         clockCol.setOrientation(LinearLayout.HORIZONTAL);
         clockCol.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
 
-        timeView = Itv.text(this, "", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
+        timeView = Itv.mediumText(this, "", Itv.SP_CLOCK, Itv.COLOR_TEXT);
+        timeView.setLetterSpacing(-0.025f);
+        timeView.setIncludeFontPadding(false);
         clockCol.addView(timeView);
 
-        dateView = Itv.text(this, "", Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+        dateView = Itv.mediumText(this, "", Itv.SP_STATUS, Itv.COLOR_TEXT2);
+        dateView.setIncludeFontPadding(false);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        dlp.leftMargin = Itv.dp(this, 14);
+        dlp.leftMargin = Itv.dp(this, 16);
         clockCol.addView(dateView, dlp);
         bar.addView(clockCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Network status: path icon + short label, right-aligned before the source chip.
+        // Network status: quiet neutral monochrome, never alarm-red on a healthy idle desktop.
         LinearLayout netBox = new LinearLayout(this);
         netBox.setOrientation(LinearLayout.HORIZONTAL);
         netBox.setGravity(Gravity.CENTER_VERTICAL);
-        netIcon = PathIcons.view(this, "network", 16, Itv.COLOR_TEXT2);
+        netIcon = PathIcons.view(this, "network", 18, Itv.COLOR_TEXT2);
         netBox.addView(netIcon);
-        netView = Itv.text(this, "", Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+        netView = Itv.mediumText(this, "", Itv.SP_STATUS, Itv.COLOR_TEXT2);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        nlp.leftMargin = Itv.dp(this, 6);
+        nlp.leftMargin = Itv.dp(this, 7);
         netBox.addView(netView, nlp);
         LinearLayout.LayoutParams nblp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        nblp.rightMargin = Itv.dp(this, 16);
+        nblp.rightMargin = Itv.dp(this, 20);
         bar.addView(netBox, nblp);
 
-        // Source switch entry: focusing it costs one D-pad move, OK opens the source list.
+        // Source switch pill (radius 22dp, 44dp height) — Apple tvOS capsule proportions.
         sourceChip = new LinearLayout(this);
         sourceChip.setOrientation(LinearLayout.HORIZONTAL);
         sourceChip.setGravity(Gravity.CENTER_VERTICAL);
-        sourceChip.setPadding(Itv.dp(this, 16), Itv.dp(this, 8), Itv.dp(this, 14), Itv.dp(this, 8));
-        sourceChip.setBackground(Itv.glass(this, 12, false));
+        sourceChip.setPadding(Itv.dp(this, 18), 0, Itv.dp(this, 18), 0);
+        sourceChip.setBackground(Itv.glass(this, 22, false));
         IconView sourceIcon = PathIcons.view(this, "source", 18, Itv.COLOR_TEXT);
         sourceChip.addView(sourceIcon);
-        TextView sourceLabel = Itv.text(this, "信号源", Itv.SP_BODY, Itv.COLOR_TEXT, true);
+        TextView sourceLabel = Itv.mediumText(this, "信号源", Itv.SP_STATUS, Itv.COLOR_TEXT);
         LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         sllp.leftMargin = Itv.dp(this, 8);
@@ -331,12 +329,13 @@ public final class HomeActivity extends Activity {
         sourceChip.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
-                v.setBackground(Itv.glass(HomeActivity.this, 12, hasFocus));
+                v.setBackground(Itv.glass(HomeActivity.this, 22, hasFocus));
             }
         });
         FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip, Itv.FOCUS_SCALE_CHIP);
-        bar.addView(chipFrame, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, Itv.dp(this, 44));
+        bar.addView(chipFrame, clp);
 
         updateClock();
         handler.removeCallbacks(clockTick);
@@ -355,10 +354,10 @@ public final class HomeActivity extends Activity {
         if (netView != null) {
             boolean online = isOnline();
             netView.setText(online ? "已联网" : "离线");
-            netView.setTextColor(online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+            netView.setTextColor(Itv.COLOR_TEXT2);
             if (netIcon != null) {
                 netIcon.setIcon(online ? "network" : "wifi-off");
-                netIcon.setColor(online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+                netIcon.setColor(Itv.COLOR_TEXT2);
             }
         }
     }

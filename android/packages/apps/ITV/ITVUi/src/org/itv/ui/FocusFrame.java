@@ -7,11 +7,10 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 /**
- * Focus feedback without an outline (Android TV "scale + glow" indication): the focused child
- * scales up around its own centre (1.10 cards/tiles, 1.06 chips, 1.02 full-width rows) and lifts
- * by an 8dp translationZ shadow; while the D-pad centre is held the child settles to 0.97x.
- * The 180ms FastOutSlowIn curve is Material's "standard" easing (begin and end on screen).
- * Parents must allow overdraw (clipChildren=false + >=10dp row padding) so the scaled card is not
+ * Focus lift wrapper (tvOS style): scales the child around its centre (1.08 cards/5:3 icons,
+ * 1.06 chips, 1.02 full-width rows) and raises translationZ by 12dp over 200ms; the child's own
+ * background draws the 72% white focus rim. While D-pad centre is held the child settles to 0.97x.
+ * Parents must allow overdraw (clipChildren=false + 18dp row padding) so the scaled item is not
  * clipped by its row. Wraps exactly one focusable child and chains any focus/key listener it had.
  */
 public final class FocusFrame extends FrameLayout {
