@@ -109,6 +109,26 @@ class ContainerTest(unittest.TestCase):
         self.assertEqual(c["length"], img.stat().st_size)
         self.assertEqual(c["partition"]["name"], "system")
 
+    def test_privapp_filter_and_fr13_constants(self):
+        filtered = itv_image.filter_privapp_permissions([
+            "android.permission.INTERNET", "android.permission.WRITE_SECURE_SETTINGS",
+            "android.permission.INSTALL_PACKAGES", "android.permission.REBOOT",
+            "android.permission.WAKE_LOCK"])
+        self.assertEqual(filtered, ["android.permission.INSTALL_PACKAGES",
+                                    "android.permission.REBOOT",
+                                    "android.permission.WRITE_SECURE_SETTINGS"])
+        self.assertIn("com.android.calculator2", itv_image.FR13_REMOVE_PKGS)
+        self.assertNotIn("com.android.settings", itv_image.FR13_REMOVE_PKGS)
+        self.assertNotIn("com.android.providers.contacts", itv_image.FR13_REMOVE_PKGS)
+        xml = itv_image.build_default_permissions_xml([
+            {"package": "org.itv.ota", "permissions": ["android.permission.READ_EXTERNAL_STORAGE",
+                                                        "android.permission.INTERNET"]}])
+        self.assertIn('package="org.itv.ota"', xml)
+        self.assertIn("READ_EXTERNAL_STORAGE", xml)
+        self.assertNotIn("INTERNET", xml)
+        self.assertIsNone(itv_image.build_default_permissions_xml(
+            [{"package": "org.itv.store", "permissions": ["android.permission.INTERNET"]}]))
+
     def test_reject_unknown_container(self):
         bad = self.tmp / "bad.img"
         bad.write_bytes(b"\x00" * 8192)
@@ -145,7 +165,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(out_img.stat().st_size, base.stat().st_size)
         self.assertEqual(m["container"]["kind"], "raw_ext4")
         self.assertEqual(m["image_sha256"], sha256_file(out_img))
-        self.assertEqual([r["dir"] for r in m["removed"]], ["/system/priv-app/StockLauncher"])
+        self.assertEqual(sorted(r["dir"] for r in m["removed"]),
+                         ["/system/app/Browser", "/system/priv-app/StockLauncher"])
         self.assertIn("/system/priv-app/FallbackHome", [k["dir"] for k in m["home_apps_kept"]])
         self.assertEqual(m["verification"]["e2fsck"], "clean")
         self.assertEqual(m["verification"]["injected_verified"], len(m["injected"]))
@@ -159,6 +180,7 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("StockLauncher", priv)
         self.assertIn("FallbackHome", priv)
         self.assertIn("KeepApp", priv)
+        self.assertNotIn("Browser", [n for n, _, _ in e.ls("/system/app")])
         for app_id in itv_image.MAIN_SUITE:
             data = e.cat("/system/priv-app/%s/%s.apk" % (app_id, app_id))
             self.assertEqual(data, (self.apks / (app_id + ".apk")).read_bytes())
@@ -260,6 +282,20 @@ class HomeFocusParseTest(unittest.TestCase):
         self.assertEqual([], itv_emu_verify.parse_focus_texts(""))
         self.assertEqual(["TextView:全部应用"], itv_emu_verify.parse_focus_texts(
             '<hierarchy><node class="android.widget.TextView" text="全部应用" focused="true"/></hierarchy>'))
+
+
+class UiXmlHelpersTest(unittest.TestCase):
+    XML = ('<hierarchy><node text="商店" bounds="[10,20][110,120]"/>'
+           '<node text="系统更新" bounds="[200,300][400,340]"/>'
+           '<node text="按 OK 打开" bounds="[0,0][50,50]"/></hierarchy>')
+
+    def test_exact_and_prefix_matching(self):
+        self.assertTrue(itv_emu_verify.xml_has_text(self.XML, "商店", exact=True))
+        self.assertFalse(itv_emu_verify.xml_has_text(self.XML, "商", exact=True))
+        self.assertTrue(itv_emu_verify.xml_has_text(self.XML, "按 OK", exact=False))
+        self.assertEqual([(60, 70)], itv_emu_verify.find_text_centers(self.XML, "商店"))
+        self.assertEqual([(300, 320)], itv_emu_verify.find_text_centers(self.XML, "系统", exact=False))
+        self.assertEqual([], itv_emu_verify.find_text_centers(self.XML, "不存在"))
 
 
 class EmuVerifyHelpersTest(unittest.TestCase):

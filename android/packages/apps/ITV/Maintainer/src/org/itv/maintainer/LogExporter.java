@@ -36,7 +36,8 @@ final class LogExporter {
     static ExportResult export(Context ctx) {
         long start = System.nanoTime();
         try {
-            File dir = new File(ctx.getFilesDir(), "diag");
+            File ext = ctx.getExternalFilesDir("maintainer");
+            File dir = ext != null ? ext : new File(ctx.getFilesDir(), "maintainer");
             if (!dir.exists()) {
                 dir.mkdirs();
             }
@@ -50,7 +51,7 @@ final class LogExporter {
                 info.append("android_id_hashed=").append(Sanitize.hashId(android.provider.Settings.Secure.getString(
                         ctx.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID))).append('\n');
                 info.append("kernel=").append(System.getProperty("os.version", "unknown")).append('\n');
-                info.append("boot_attempts=").append(ItvRuntime.get().prefs().getInt(MaintainerService.KEY_BOOT_ATTEMPTS, 0)).append('\n');
+                info.append("uptime_ms=").append(android.os.SystemClock.elapsedRealtime()).append('\n');
                 writeEntry(zos, "info.txt", info.toString().getBytes("UTF-8"));
             } finally {
                 zos.close();

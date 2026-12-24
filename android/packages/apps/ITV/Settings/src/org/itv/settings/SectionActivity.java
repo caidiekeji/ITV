@@ -138,7 +138,7 @@ public final class SectionActivity extends Activity {
         addRow("连接状态", "当前活动网络", online() ? "已联网" : "离线", null);
         Probe p = ItvRuntime.get().probe();
         if (DegradationMatrix.isSettingVisible("settings.net.wifi", p)) {
-            addRow("Wi-Fi", "打开系统 Wi-Fi 设置", "", new View.OnClickListener() {
+            addRow("Wi-Fi 与无线网络", "打开无线网络面板连接或切换热点", "" , new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     try {
@@ -223,7 +223,7 @@ public final class SectionActivity extends Activity {
             addRow("HDR", "由屏幕与解码器协商（只读）", join(p.hdrModes()), null);
         }
         if (DegradationMatrix.isSettingVisible("settings.display.overscan", p)) {
-            final SettingRow row = addRow("过扫描校正", "0 / 3 / 5 / 8%", ItvRuntime.get().overscanPercent() + "%", null);
+            final SettingRow row = addRow("界面安全边距", "仅对 ITV 界面内缩生效（第三方视频应用不受影响）：0 / 3 / 5 / 8%", ItvRuntime.get().overscanPercent() + "%", null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -248,8 +248,9 @@ public final class SectionActivity extends Activity {
             });
         }
         if (DegradationMatrix.isSettingVisible("settings.display.screensaver", p)) {
-            final int[] steps = {5, 10, 30};
-            final SettingRow row = addRow("屏保", "无操作后进入纯黑屏保", ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SCREENSAVER, 5) + " 分钟", null);
+            final int[] steps = {0, 5, 10, 30};
+            final SettingRow row = addRow("信号源待机黑屏", "信号源播放无操作后自动黑屏，按任意键唤醒",
+                    screensaverLabel(), null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -261,10 +262,15 @@ public final class SectionActivity extends Activity {
                         }
                     }
                     ItvRuntime.get().prefs().edit().putInt(ItvRuntime.KEY_SCREENSAVER, next).apply();
-                    row.setValue(next + " 分钟");
+                    row.setValue(screensaverLabel());
                 }
             });
         }
+    }
+
+    private String screensaverLabel() {
+        int m = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SCREENSAVER, 5);
+        return m <= 0 ? "关闭" : m + " 分钟";
     }
 
     private String currentMode(List<String> modes) {
@@ -278,32 +284,32 @@ public final class SectionActivity extends Activity {
     // ---------------- sound ----------------
     private void buildSound() {
         final Probe p = ItvRuntime.get().probe();
-        final SettingRow vol = addRow("输出音量", "0–100，首次开机默认 20%",
-                ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_VOLUME, 20) + "%", null);
+        final SettingRow vol = addRow("输出音量", "媒体音量（与系统音量同步，0–100%）", volumePercent() + "%", null);
         vol.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                int cur = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_VOLUME, 20);
+                int cur = volumePercent();
                 int next = cur >= 100 ? 0 : Math.min(100, cur + 10);
                 Map<String, Object> args = new LinkedHashMap<String, Object>();
                 args.put("percent", Long.valueOf(next));
                 Result r = ItvRuntime.get().invoke(Capability.AUDIO_PASSTHROUGH, "set_volume", args);
                 if (r.isOk()) {
-                    vol.setValue(next + "%");
-                    osd.showVolume(next);
+                    vol.setValue(volumePercent() + "%");
+                    osd.showVolume(volumePercent());
                 } else {
                     osd.toast(r.message);
                 }
             }
         });
-        if (DegradationMatrix.isSettingVisible("settings.audio.passthrough", p)) {
+        if (DegradationMatrix.isSettingVisible("settings.audio.passthrough", p) && !p.audioPassthrough().isEmpty()) {
             final List<String> codecs = p.audioPassthrough();
             final String[] all = new String[codecs.size() + 1];
             all[0] = "pcm";
             for (int i = 0; i < codecs.size(); i++) {
                 all[i + 1] = codecs.get(i);
             }
-            final SettingRow row = addRow("HDMI 音频直通", "仅列出硬件探测支持的编码", passthroughValue(), null);
+            final SettingRow row = addRow("HDMI 音频编码偏好", "列出硬件探测支持的编码；路由由系统音频策略执行",
+                    passthroughValue(), null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -325,28 +331,32 @@ public final class SectionActivity extends Activity {
                     Result r = ItvRuntime.get().invoke(Capability.AUDIO_PASSTHROUGH, "set_passthrough", args);
                     if (r.isOk()) {
                         row.setValue(next.toUpperCase(Locale.ROOT));
-                        osd.toast("已选择直通 " + next + "（路由由系统应用）");
+                        if (Boolean.FALSE.equals(r.data.get("routeApplied"))) {
+                            osd.toast("已记录编码偏好；当前设备未开放直接切换音频路由接口");
+                        } else {
+                            osd.toast("已切换直通编码 " + next);
+                        }
                     } else {
                         osd.toast(r.message);
                     }
                 }
             });
         }
-        final int[] syncSteps = {-200, -40, 0, 40, 200};
-        final SettingRow sync = addRow("音画同步", "手动 ±200ms / 自动 ±40ms",
-                ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_AUDIO_SYNC, 0) + " ms", null);
-        sync.setOnClickListener(new View.OnClickListener() {
+        final SettingRow muteRow = addRow("媒体静音", "静音或恢复电视媒体音量", isMuted() ? "已静音" : "正常输出", null);
+        muteRow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                int cur = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_AUDIO_SYNC, 0);
-                int next = syncSteps[0];
-                for (int i = 0; i < syncSteps.length; i++) {
-                    if (syncSteps[i] == cur) {
-                        next = syncSteps[(i + 1) % syncSteps.length];
-                    }
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) {
+                    return;
                 }
-                ItvRuntime.get().prefs().edit().putInt(ItvRuntime.KEY_AUDIO_SYNC, next).apply();
-                sync.setValue(next + " ms");
+                if (isMuted()) {
+                    am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                            Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 3), 0);
+                } else {
+                    am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
+                }
+                muteRow.setValue(isMuted() ? "已静音" : "正常输出");
             }
         });
     }
@@ -354,6 +364,21 @@ public final class SectionActivity extends Activity {
     private String passthroughValue() {
         String v = ItvRuntime.get().prefs().getString(ItvRuntime.KEY_PASSTHROUGH, "pcm");
         return "pcm".equals(v) ? "PCM" : v.toUpperCase(Locale.ROOT);
+    }
+
+    private int volumePercent() {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) {
+            return 0;
+        }
+        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        return max > 0 ? Math.round(cur * 100f / max) : 0;
+    }
+
+    private boolean isMuted() {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        return am != null && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0;
     }
 
     // ---------------- storage ----------------
@@ -399,21 +424,53 @@ public final class SectionActivity extends Activity {
     // ---------------- system ----------------
     private void buildSystem() {
         Probe p = ItvRuntime.get().probe();
-        addRow("SoC", p.socVendor() + " · " + p.socModel(), "", null);
-        addRow("内核", p.kernel(), "", null);
-        addRow("Android", p.androidRelease() + "（API " + p.api() + "）", "", null);
-        addRow("内存", p.ramMb() + " MB", "", null);
-        addRow("性能档位", "由 itv-probe 判定，可手动覆盖", "T" + TierCalculator.tier(p), null);
-        String patch = "未知";
-        if (Build.VERSION.SDK_INT >= 23) {
-            patch = Build.VERSION.SECURITY_PATCH == null ? "未知" : Build.VERSION.SECURITY_PATCH;
-        }
-        addRow("安全补丁", "如实显示系统声明值", patch, null);
-        addRow("构建类型", "userdebug 为实验版", Build.TYPE, null);
-        addRow("交付通道", "当前 APK 所属通道", "E · 应用覆盖（" + lane() + "）", null);
-        addRow("构建标识", "ro.itv.build", ItvRuntime.systemProp("ro.itv.build", "dev"), null);
+        SettingRow ota = addRow("系统更新", "检查、校验并安装系统或 ITV 应用升级包", currentSystemVersion(), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExplicit("org.itv.ota", "org.itv.ota.OtaActivity");
+            }
+        });
+        ota.setTag("row-system-update");
+        addRow("系统维护", "存储与内存状态、缓存清理、运行日志导出", "", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExplicit("org.itv.maintainer", "org.itv.maintainer.MainActivity");
+            }
+        });
+        addRow("重播首启向导", "重新执行初始设置（网络 / 遥控 / 显示校正）", "", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExplicit("org.itv.setup", "org.itv.setup.SetupActivity");
+            }
+        });
+        addRow("处理器", "SoC 型号", p.socVendor() + " · " + p.socModel(), null);
+        addRow("Android 版本", "系统版本", p.androidRelease() + "（API " + p.api() + "）", null);
+        addRow("运行内存", "硬件报告容量", p.ramMb() + " MB", null);
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        addRow("屏幕", dm.widthPixels + "×" + dm.heightPixels + " @ " + dm.densityDpi + "dpi", "", null);
+        addRow("屏幕分辨率", "当前显示规格", dm.widthPixels + "×" + dm.heightPixels + " @ " + dm.densityDpi + "dpi", null);
+        String patch = Build.VERSION.SDK_INT >= 23 && Build.VERSION.SECURITY_PATCH != null
+                ? Build.VERSION.SECURITY_PATCH : "未知";
+        addRow("安全补丁", "Android 安全补丁级别", patch, null);
+        addRow("系统构建号", "用于售后核对固件批次", ItvRuntime.systemProp("ro.itv.build",
+                ItvRuntime.systemProp("ro.build.display.id", "未知")), null);
+    }
+
+    private String currentSystemVersion() {
+        String v = ItvRuntime.systemProp("ro.itv.version", "");
+        if (v.length() > 0) {
+            return v;
+        }
+        return Build.VERSION.RELEASE;
+    }
+
+    private void openExplicit(String pkg, String cls) {
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.setClassName(pkg, cls);
+            startActivity(i);
+        } catch (Throwable t) {
+            osd.toast("组件不可用：" + pkg);
+        }
     }
 
     private String lane() {
@@ -446,6 +503,13 @@ public final class SectionActivity extends Activity {
 
     // ---------------- developer ----------------
     private void buildDeveloper() {
+        SettingRow diag = addRow("诊断与日志导出", "硬件能力快照、帧耗时统计与脱敏诊断包", "", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExplicit("org.itv.diag", "org.itv.diag.DiagActivity");
+            }
+        });
+        diag.setTag("row-dev-diag");
         String adb = "未知";
         try {
             int v = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, -1);
@@ -460,6 +524,14 @@ public final class SectionActivity extends Activity {
         if (DegradationMatrix.isSettingVisible("settings.dev.ota_ab", ItvRuntime.get().probe())) {
             addRow("OTA A/B", "AVB 可用且 verity 可关闭", "支持", null);
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private static String join(List<String> l) {

@@ -108,14 +108,12 @@ final class StoreCatalog {
     static List<App> visible(Catalog c, Probe p, Context ctx) {
         List<App> out = new ArrayList<App>();
         for (App a : c.apps) {
-            if (!a.verified || a.url.isEmpty() || a.sha256.length() != 64 || a.pkg.isEmpty()) {
+            if (!a.verified) {
                 continue;
             }
-            if (a.minSdk > Build.VERSION.SDK_INT) {
-                continue;
-            }
-            if (!abiCompatible(a.abis)) {
-                continue;
+            if (!StorePolicy.admissible(a.pkg, a.url, a.size, a.sha256, a.signerSha256, a.versionCode,
+                    a.minSdk, Build.VERSION.SDK_INT, a.abis, Arrays.asList(Build.SUPPORTED_ABIS))) {
+                continue; // also fails closed if signerSha256 is absent
             }
             if (!featuresAvailable(a.requiredFeatures, p, ctx)) {
                 continue;
@@ -123,19 +121,6 @@ final class StoreCatalog {
             out.add(a);
         }
         return out;
-    }
-
-    private static boolean abiCompatible(List<String> abis) {
-        if (abis.isEmpty()) {
-            return true;
-        }
-        List<String> device = Arrays.asList(Build.SUPPORTED_ABIS);
-        for (String a : abis) {
-            if (device.contains(a)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean featuresAvailable(List<String> required, Probe p, Context ctx) {

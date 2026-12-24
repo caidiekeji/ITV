@@ -12,6 +12,7 @@ public final class Keymap {
     public static final String ACTION_SOURCE = "source";
     public static final String ACTION_APPS = "apps";
     public static final String ACTION_SETTINGS = "settings";
+    public static final String ACTION_NONE = "none";
 
     private Keymap() {
     }
@@ -60,7 +61,7 @@ public final class Keymap {
             try {
                 int code = Integer.parseInt(pair.substring(0, eq).trim());
                 String action = pair.substring(eq + 1).trim();
-                if (action.length() > 0) {
+                if (isValidAction(action) && code > 0) {
                     out.put(Integer.valueOf(code), action);
                 }
             } catch (NumberFormatException ignored) {
@@ -90,6 +91,11 @@ public final class Keymap {
         return m;
     }
 
+    public static boolean isValidAction(String action) {
+        return ACTION_SOURCE.equals(action) || ACTION_APPS.equals(action)
+                || ACTION_SETTINGS.equals(action) || ACTION_NONE.equals(action);
+    }
+
     /** Parse itv_keymap.xml text into keycode -> action using only indexOf (no XML parser dependency). */
     public static Map<Integer, String> parseKeymapXml(String xml) {
         Map<Integer, String> out = new LinkedHashMap<Integer, String>();
@@ -102,6 +108,11 @@ public final class Keymap {
             if (start < 0) {
                 break;
             }
+            char after = start + 4 < xml.length() ? xml.charAt(start + 4) : '\0';
+            if (after != ' ' && after != '\t' && after != '\n' && after != '>') {
+                pos = start + 4; // skip <keyboard ...> and similar tags
+                continue;
+            }
             int end = xml.indexOf(">", start);
             if (end < 0) {
                 break;
@@ -111,7 +122,7 @@ public final class Keymap {
             String code = attr(tag, "code");
             String action = attr(tag, "action");
             Integer kc = keyCodeOf(code);
-            if (kc != null && action != null && !action.isEmpty()) {
+            if (kc != null && action != null && isValidAction(action)) {
                 out.put(kc, action);
             }
         }
@@ -132,11 +143,29 @@ public final class Keymap {
         if (name == null) {
             return null;
         }
-        for (String k : new String[]{"KEYCODE_TV_INPUT", "KEYCODE_TV", "KEYCODE_MENU", "KEYCODE_INFO"}) {
-            if (k.equals(name)) {
-                return Integer.valueOf(androidKey(k));
+        String n = name.trim();
+        try {
+            int v = Integer.parseInt(n);
+            return v > 0 ? Integer.valueOf(v) : null;
+        } catch (NumberFormatException ignored) {
+            // symbolic name
+        }
+        for (String k : new String[]{"KEYCODE_TV_INPUT", "KEYCODE_TV", "KEYCODE_MENU", "KEYCODE_INFO",
+                "KEYCODE_GUIDE", "KEYCODE_SEARCH", "KEYCODE_TV_INPUT_HDMI_1", "KEYCODE_TV_INPUT_HDMI_2",
+                "KEYCODE_TV_INPUT_HDMI_3"}) {
+            if (k.equals(n)) {
+                return Integer.valueOf(symbolicKey(k));
             }
         }
         return null;
+    }
+
+    private static int symbolicKey(String k) {
+        if (k.startsWith("KEYCODE_TV_INPUT_HDMI_")) {
+            return 243 + (k.charAt(k.length() - 1) - '1');
+        }
+        if ("KEYCODE_GUIDE".equals(k)) return 172;
+        if ("KEYCODE_SEARCH".equals(k)) return 84;
+        return androidKey(k);
     }
 }

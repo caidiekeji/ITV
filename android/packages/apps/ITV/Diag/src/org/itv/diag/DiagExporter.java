@@ -44,7 +44,8 @@ final class DiagExporter {
     static Result export(Context ctx, long frameP50, long frameP95, int frames) {
         long start = System.nanoTime();
         try {
-            File dir = new File(ctx.getFilesDir(), "diag");
+            File extDir = ctx.getExternalFilesDir("diag");
+            File dir = extDir != null ? extDir : new File(ctx.getFilesDir(), "diag");
             if (!dir.exists()) {
                 dir.mkdirs();
             }

@@ -35,6 +35,7 @@ public final class DiagActivity extends Activity {
     private int frameCount = 0;
     private String exportLine = "尚未导出";
     private boolean showingJson;
+    private boolean initialFocusDone;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -142,7 +143,10 @@ public final class DiagActivity extends Activity {
                 doExport();
             }
         });
-        export.requestFocus();
+        if (!initialFocusDone) {
+            initialFocusDone = true;
+            export.requestFocus();
+        }
         addRow("inbox", "查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -222,8 +226,8 @@ public final class DiagActivity extends Activity {
                         if (r.error != null) {
                             exportLine = "导出失败：" + r.error;
                         } else {
-                            exportLine = r.file.getName() + "（" + r.file.length() / 1024 + " KB，" + r.durationMs + " ms" + (r.durationMs <= 3000 ? " ✓" : " 超时") + "）";
-                            osd.toast("诊断包已导出：" + r.durationMs + " ms");
+                            exportLine = r.file.getAbsolutePath() + "（" + r.file.length() / 1024 + " KB，" + r.durationMs + " ms）";
+                            osd.toast("已导出：" + r.file.getAbsolutePath());
                         }
                         render();
                     }

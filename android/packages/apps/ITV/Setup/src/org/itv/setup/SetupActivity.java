@@ -31,6 +31,7 @@ public final class SetupActivity extends Activity {
     private FrameLayout root;
     private Osd osd;
     private String lastKey = "尚未检测到按键";
+    private TextView lastKeyView;
     private String lastCaptured = "";
 
     @Override
@@ -112,7 +113,10 @@ public final class SetupActivity extends Activity {
             @Override
             public void onClick(View v) {
                 try {
-                    startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+                    Intent wi = new Intent(Intent.ACTION_MAIN);
+                    wi.setClassName("org.itv.settings", "org.itv.settings.SettingsActivity");
+                    wi.putExtra("open_section", "network");
+                    startActivity(wi);
                 } catch (Throwable t) {
                     osd.toast("无法打开 Wi-Fi 设置");
                 }
@@ -130,7 +134,8 @@ public final class SetupActivity extends Activity {
         col.addView(Itv.text(this, "遥控器测试", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
         SettingRow.addSpaced(col, Itv.text(this, "请按任意方向键 / 音量键 / 主页键，下面会显示检测到的键码。未知遥控自动回退 Generic.kl。",
                 Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 16);
-        SettingRow.addSpaced(col, Itv.text(this, lastKey, Itv.SP_SUBTITLE, Itv.COLOR_ACCENT, true), 16);
+        lastKeyView = Itv.text(this, lastKey, Itv.SP_SUBTITLE, Itv.COLOR_ACCENT, true);
+        SettingRow.addSpaced(col, lastKeyView, 16);
         return actionRow(col, "继续", "下一步：显示校正", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -192,12 +197,17 @@ public final class SetupActivity extends Activity {
     private View stepDone(LinearLayout col) {
         col.addView(Itv.text(this, "准备就绪", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
         SettingRow.addSpaced(col, Itv.text(this,
-                "配置已完成：桌面 · 商店 · 设置 · 维护 · 升级 · 诊断全部就绪。按 OK 进入桌面。",
+                "桌面、应用商店、网络与系统设置已就绪。按 OK 进入桌面。",
                 Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 18);
         return actionRow(col, "进入桌面", "完成首启向导", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                ItvRuntime.get().prefs().edit().putBoolean(ItvRuntime.KEY_SETUP_DONE, true).apply();
+                ItvRuntime.get().prefs().edit().putInt(ItvRuntime.KEY_SETUP_DONE, 1).apply();
+                try {
+                    android.provider.Settings.Global.putString(getContentResolver(), ItvRuntime.KEY_SETUP_DONE, "1");
+                } catch (Throwable ignored) {
+                    // GlobalSettingsPrefs already persisted via global or fallback
+                }
                 Intent home = new Intent(Intent.ACTION_MAIN);
                 home.addCategory(Intent.CATEGORY_HOME);
                 home.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -242,7 +252,9 @@ public final class SetupActivity extends Activity {
             if (!captured.equals(lastCaptured)) {
                 lastCaptured = captured;
                 lastKey = captured;
-                render();
+                if (lastKeyView != null) {
+                    lastKeyView.setText(lastKey);
+                }
             }
         }
         return super.dispatchKeyEvent(event);

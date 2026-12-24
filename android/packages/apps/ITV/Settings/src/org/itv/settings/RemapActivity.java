@@ -18,8 +18,8 @@ import java.util.Map;
 
 /** Remote key remap (FR-06): pick an action, press a remote key, mapping is persisted. */
 public final class RemapActivity extends Activity {
-    private static final String[] ACTIONS = {Keymap.ACTION_SOURCE, Keymap.ACTION_APPS, Keymap.ACTION_SETTINGS};
-    private static final String[] LABELS = {"信号源", "全部应用", "设置"};
+    private static final String[] ACTIONS = {Keymap.ACTION_SOURCE, Keymap.ACTION_APPS, Keymap.ACTION_SETTINGS, Keymap.ACTION_NONE};
+    private static final String[] LABELS = {"信号源", "全部应用", "设置", "无动作（禁用按键）"};
 
     private LinearLayout col;
     private Osd osd;
@@ -113,7 +113,7 @@ public final class RemapActivity extends Activity {
                 return true;
             }
             if (kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_VOLUME_UP
-                    || kc == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                    || kc == KeyEvent.KEYCODE_VOLUME_DOWN || kc == KeyEvent.KEYCODE_HOME || kc == KeyEvent.KEYCODE_MENU) {
                 osd.toast("该按键保留给系统，请换一个键");
                 return true;
             }

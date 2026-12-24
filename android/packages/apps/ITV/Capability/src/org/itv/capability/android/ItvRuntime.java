@@ -44,7 +44,7 @@ public final class ItvRuntime {
 
     private ItvRuntime(Context ctx) {
         this.app = ctx.getApplicationContext();
-        this.prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.prefs = new GlobalSettingsPrefs(app);
         this.hooks = loadHooks();
         this.probe = CapabilityProbe.probe(app, hooks);
         VendorHooks.Hook h = hooks.find(probe.socVendor());
@@ -62,8 +62,6 @@ public final class ItvRuntime {
 
     public static synchronized ItvRuntime init(Context ctx) {
         if (instance == null) {
-            instance = new ItvRuntime(ctx);
-        } else {
             instance = new ItvRuntime(ctx);
         }
         confirmImmersiveMode(ctx);
@@ -97,6 +95,11 @@ public final class ItvRuntime {
             throw new IllegalStateException("ItvRuntime.init(Context) was not called");
         }
         return instance;
+    }
+
+    public static String systemProp(String key, String def) {
+        String v = Sys.prop(key, null);
+        return v == null || v.length() == 0 ? def : v;
     }
 
     public static synchronized boolean isReady() {
@@ -192,13 +195,9 @@ public final class ItvRuntime {
     }
 
     public int overscanPercent() {
-        return prefs.getInt(KEY_OVERSCAN, 5);
+        return prefs.getInt(KEY_OVERSCAN, 0);
     }
 
-    /** Read a system property via reflection (ro.* build facts shown in Settings/Diag). */
-    public static String systemProp(String key, String def) {
-        return Sys.prop(key, def);
-    }
 
     /** Current keymap: defaults overlaid with the user's remap string in prefs. */
     public Map<Integer, String> keymap() {

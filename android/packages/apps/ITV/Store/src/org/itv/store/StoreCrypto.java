@@ -112,79 +112,85 @@ final class StoreCrypto {
      * certificate's SubjectPublicKeyInfo). Redirects to non-whitelisted hosts are rejected.
      */
     static File download(String urlStr, List<String> allowedHosts, String pinSha256, File target) throws IOException {
-        URL url = new URL(urlStr);
-        if (!"https".equalsIgnoreCase(url.getProtocol())) {
-            throw new IOException("明文 HTTP 被拒绝：仅允许 HTTPS");
-        }
-        if (!hostAllowed(url.getHost(), allowedHosts)) {
-            throw new IOException("域名不在白名单：" + url.getHost());
-        }
-        HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(30000);
-        conn.setInstanceFollowRedirects(false);
-        conn.setRequestProperty("User-Agent", "ITVStore/5.0");
-        try {
-            int code = conn.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = conn.getHeaderField("Location");
-                if (loc == null || !hostAllowed(new URL(loc).getHost(), allowedHosts)) {
-                    throw new IOException("重定向目标不在白名单");
-                }
-                return download(loc, allowedHosts, pinSha256, target);
+        return download(urlStr, allowedHosts, pinSha256, target, Long.MAX_VALUE);
+    }
+
+    static File download(String urlStr, List<String> allowedHosts, String pinSha256, File target, long maxBytes)
+            throws IOException {
+        String current = urlStr;
+        for (int hop = 0; ; hop++) {
+            URL url = new URL(current);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new IOException("明文 HTTP 被拒绝：仅允许 HTTPS");
             }
-            if (code != 200) {
-                throw new IOException("HTTP " + code);
+            if (!hostAllowed(url.getHost(), allowedHosts)) {
+                throw new IOException("域名不在白名单：" + url.getHost());
             }
-            if (pinSha256 != null && !pinSha256.isEmpty()) {
-                java.security.cert.Certificate[] chain = conn.getServerCertificates();
-                if (chain == null || chain.length == 0
-                        || !pinSha256.equals(sha256Hex(chain[0].getPublicKey().getEncoded()))) {
-                    throw new IOException("证书固定校验失败");
-                }
-            }
-            File parent = target.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
-            InputStream in = conn.getInputStream();
-            FileOutputStream out = new FileOutputStream(target);
+            HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("User-Agent", "ITVStore/5.0");
             try {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
+                int code = conn.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    if (hop >= StorePolicy.MAX_REDIRECTS) {
+                        throw new IOException("重定向次数超过上限 (" + StorePolicy.MAX_REDIRECTS + ")");
+                    }
+                    String next = StorePolicy.safeRedirectTarget(current, conn.getHeaderField("Location"), allowedHosts);
+                    if (next == null) {
+                        throw new IOException("重定向目标不在白名单或为明文 HTTP");
+                    }
+                    current = next;
+                    continue;
                 }
-                out.flush();
+                if (code != 200) {
+                    throw new IOException("HTTP " + code);
+                }
+                long contentLen = conn.getContentLength();
+                if (contentLen > 0 && contentLen > maxBytes) {
+                    throw new IOException("下载文件超过大小上限");
+                }
+                if (pinSha256 != null && !pinSha256.isEmpty()) {
+                    java.security.cert.Certificate[] chain = conn.getServerCertificates();
+                    if (chain == null || chain.length == 0
+                            || !pinSha256.equalsIgnoreCase(sha256Hex(chain[0].getPublicKey().getEncoded()))) {
+                        throw new IOException("证书固定校验失败");
+                    }
+                }
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists()) {
+                    parent.mkdirs();
+                }
+                InputStream in = conn.getInputStream();
+                FileOutputStream out = new FileOutputStream(target);
+                try {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > maxBytes) {
+                            throw new IOException("下载文件超过大小上限，已中止");
+                        }
+                        out.write(buf, 0, n);
+                    }
+                    out.flush();
+                    return target;
+                } catch (IOException e) {
+                    target.delete();
+                    throw e;
+                } finally {
+                    try { out.close(); } catch (IOException ignored) { }
+                    try { in.close(); } catch (IOException ignored) { }
+                }
             } finally {
-                out.close();
-                in.close();
+                conn.disconnect();
             }
-            return target;
-        } finally {
-            conn.disconnect();
         }
     }
 
     static boolean hostAllowed(String host, List<String> allowed) {
-        if (host == null || allowed == null || allowed.isEmpty()) {
-            return false;
-        }
-        String h = host.toLowerCase();
-        for (String a : allowed) {
-            String rule = a.toLowerCase().trim();
-            if (rule.isEmpty()) {
-                continue;
-            }
-            if (rule.startsWith("*.")) {
-                String suffix = rule.substring(1); // ".example.com"
-                if (h.endsWith(suffix) && h.length() > suffix.length()) {
-                    return true;
-                }
-            } else if (h.equals(rule)) {
-                return true;
-            }
-        }
-        return false;
+        return StorePolicy.hostAllowed(host, allowed);
     }
 }

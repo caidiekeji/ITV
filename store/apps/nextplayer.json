@@ -3,16 +3,18 @@
   "name": "Next Player",
   "package": "dev.anilbeesetti.nextplayer",
   "category": "media",
-  "version_name": "",
-  "version_code": 0,
-  "min_sdk": 14,
-  "abis": [],
+  "version_name": "0.22.0",
+  "version_code": 79,
+  "min_sdk": 24,
+  "abis": [
+    "x86_64"
+  ],
   "required_features": [],
-  "size": 0,
-  "sha256": "",
-  "url": "",
-  "signer_sha256": "",
+  "size": 25460159,
+  "sha256": "232956b4afdbe3c53898510945ef1bc9f7bfa4bef579ec52dd04376d7ee5ff49",
+  "url": "https://github.com/anilbeesetti/nextplayer/releases/download/v0.22.0/nextplayer-v0.22.0-x86_64.apk",
+  "signer_sha256": "d37cabf3676cf58224fb242c8dd209129d05880379295faaa6d0fb607bec131b",
   "official_page": "https://github.com/anilbeesetti/nextplayer",
-  "verified": false,
-  "note": "pending verification: run itv_store_verify.py with the official APK"
+  "verified": true,
+  "note": "verified from official distribution"
 }

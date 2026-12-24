@@ -25,7 +25,7 @@
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
             android:stateNotNeeded="true">
-            <intent-filter>
+            <intent-filter android:priority="100">
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -35,13 +35,13 @@
         <activity
             android:name=".SourceActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="landscape" />
 
         <activity
             android:name=".AppsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="landscape" />
     </application>
 </manifest>

@@ -83,7 +83,10 @@ def main():
     vc = re.search(r"versionCode='(\d+)'", badging.stdout)
     vn = re.search(r"versionName='([^']*)'", badging.stdout)
     min_sdk = re.search(r"sdkVersion:'(\d+)'", badging.stdout)
-    abis = re.findall(r"native-code: '([^']+)'", badging.stdout)
+    abis = []
+    for line in badging.stdout.splitlines():
+        if line.startswith("native-code:"):
+            abis.extend(re.findall(r"'([^']+)'", line))
 
     p = STORE / "apps" / (args.id + ".json")
     if not p.exists():
@@ -94,7 +97,7 @@ def main():
         "version_name": vn.group(1) if vn else "",
         "version_code": int(vc.group(1)) if vc else 0,
         "min_sdk": args.min_sdk if args.min_sdk is not None else (int(min_sdk.group(1)) if min_sdk else 14),
-        "abis": [a for a in args.abis.split(",") if a] if args.abis else [a for a in abis[0].split(",") if a] if abis else [],
+        "abis": [a for a in args.abis.split(",") if a] if args.abis else abis,
         "required_features": [f for f in args.required_features.split(",") if f],
         "size": apk.stat().st_size,
         "sha256": sha,

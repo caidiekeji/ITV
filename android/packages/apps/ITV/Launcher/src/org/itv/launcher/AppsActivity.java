@@ -59,8 +59,9 @@ public final class AppsActivity extends Activity {
                     try {
                         AppRepository.recordLaunch(AppsActivity.this, e);
                         startActivity(AppRepository.launchIntent(e));
-                    } catch (Throwable ignored) {
-                        // target vanished
+                    } catch (Throwable ex) {
+                        android.widget.Toast.makeText(AppsActivity.this,
+                                "应用已不可用：" + e.label, android.widget.Toast.LENGTH_SHORT).show();
                     }
                 }
             });
@@ -68,11 +69,32 @@ public final class AppsActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.topMargin = Itv.dp(this, 6);
             lp.bottomMargin = Itv.dp(this, 6);
+            lp.width = Itv.dp(this, 160);
+            lp.weight = 0;
+            lp.rightMargin = Itv.dp(this, 32);
             row.addView(ff, lp);
+        }
+        int lastCount = apps.size() % COLUMNS;
+        if (lastCount != 0 && row != null) {
+            for (int i = lastCount; i < COLUMNS; i++) {
+                android.view.View space = new android.view.View(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        Itv.dp(this, 160), Itv.dp(this, 1));
+                lp.rightMargin = Itv.dp(this, 32);
+                row.addView(space, lp);
+            }
         }
         sv.addView(grid, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
-        Itv.applyOverscan(this, sv);
+        Itv.applyOverscan(this, grid);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 }

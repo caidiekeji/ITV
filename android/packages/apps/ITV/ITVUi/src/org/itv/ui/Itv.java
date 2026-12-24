@@ -405,8 +405,9 @@ public final class Itv {
 
     /** Padding based on the persisted overscan percentage (0/3/5/8). Safe to call repeatedly. */
     public static void applyOverscan(Context c, View root) {
-        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        int percent = sp.getInt(KEY_OVERSCAN, 5);
+        // Cross-package setting: ItvRuntime.prefs() is backed by Settings.Global for all ITV apps.
+        int percent = org.itv.capability.android.ItvRuntime.isReady()
+                ? org.itv.capability.android.ItvRuntime.get().overscanPercent() : 0;
         DisplayMetrics dm = c.getResources().getDisplayMetrics();
         int px = Math.round(dm.widthPixels * percent / 100f);
         int py = Math.round(dm.heightPixels * percent / 100f);

@@ -128,12 +128,21 @@ def verify(pkg_path, pubkey_path):
         sig = z.read("manifest.sig")
         m = json.loads(mbytes.decode("utf-8"))
         hashes = {}
+        sizes = {}
         for n in names:
             if n.startswith("payload/") and not n.endswith("/"):
-                hashes[n[len("payload/"):]] = sha256_bytes(z.read(n))
+                base = n[len("payload/"):]
+                if "/" in base or "\\" in base or base.startswith("."):
+                    return {"ok": False, "code": "E_PARSE", "message": "unsafe payload path: " + n}
+                hashes[base] = sha256_bytes(z.read(n))
+                sizes[base] = z.getinfo(n).file_size
+    declared = [item["file"] for item in m.get("payload", [])]
+    if not declared or len(declared) != len(set(declared)) or set(declared) != set(hashes.keys()):
+        return {"ok": False, "code": "E_PARSE",
+                "message": "archive payload set does not match signed manifest"}
     for item in m.get("payload", []):
-        if hashes.get(item["file"]) != item["sha256"]:
-            return {"ok": False, "code": "E_SHA256", "message": "payload hash mismatch: " + item["file"]}
+        if hashes.get(item["file"]) != item["sha256"] or sizes.get(item["file"]) != item.get("size"):
+            return {"ok": False, "code": "E_SHA256", "message": "payload hash/size mismatch: " + item["file"]}
     with tempfile.TemporaryDirectory() as td:
         mf = Path(td) / "manifest.json"
         sf = Path(td) / "manifest.sig"

@@ -1,17 +1,13 @@
 package org.itv.launcher;
 
 import android.app.Activity;
-import android.content.Context;
 import android.media.tv.TvContract;
-import android.media.tv.TvInputManager;
 import android.media.tv.TvView;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,29 +25,35 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Input source switching (FR-03): lists TIF inputs exposed by the hardware, tunes via TvView,
- * shows a no-signal page instead of a silent black screen, and blanks after 5 minutes idle.
+ * Input source switching (FR-03): lists TIF inputs, tunes via TvView, shows a no-signal state
+ * instead of a silent black screen, and dims only while actively playing after the configured
+ * idle interval. Any key wakes the dim state reliably; Back returns to the source list first.
  */
 public final class SourceActivity extends Activity {
-    private static final long SCREENSAVER_MS = 5 * 60 * 1000L;
-
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private Osd osd;
     private TvView tvView;
     private NoSignalView noSignal;
+    private String currentInputId;
     private String currentLabel = "";
+    private boolean playing;
+    private boolean resumed;
+    private boolean screenBlacked;
+
     private final Runnable blank = new Runnable() {
         @Override
         public void run() {
-            if (root != null) {
-                root.setBackgroundColor(0xFF000000);
-                if (tvView != null) {
-                    tvView.setVisibility(View.INVISIBLE);
-                }
-                if (noSignal != null) {
-                    noSignal.setVisibility(View.INVISIBLE);
-                }
+            if (!playing || !resumed || root == null) {
+                return;
+            }
+            screenBlacked = true;
+            root.setBackgroundColor(0xFF000000);
+            if (tvView != null) {
+                tvView.setVisibility(View.INVISIBLE);
+            }
+            if (noSignal != null) {
+                noSignal.setVisibility(View.INVISIBLE);
             }
         }
     };
@@ -71,6 +73,13 @@ public final class SourceActivity extends Activity {
     }
 
     private void showInputList() {
+        playing = false;
+        screenBlacked = false;
+        currentInputId = null;
+        tvView = null;
+        noSignal = null;
+        handler.removeCallbacks(blank);
+
         final Result r = ItvRuntime.get().invoke(Capability.INPUT_SOURCE, "list", null);
         final List<Map<String, Object>> inputs = parseInputs(r);
         StateView state = new StateView(this);
@@ -139,8 +148,11 @@ public final class SourceActivity extends Activity {
     }
 
     private void tune(String inputId, String label) {
+        currentInputId = inputId;
         currentLabel = label;
-        // Black immediately (<=150ms): swap the list for the player surface first.
+        playing = true;
+        screenBlacked = false;
+        noSignal = null;
         root.removeAllViews();
         root.setBackgroundColor(0xFF000000);
         try {
@@ -149,17 +161,17 @@ public final class SourceActivity extends Activity {
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             tvView.setCallback(new TvView.TvInputCallback() {
                 @Override
-                public void onConnectionFailed(String inputId) {
+                public void onConnectionFailed(String id) {
                     showNoSignal();
                 }
 
                 @Override
-                public void onVideoAvailable(String inputId) {
-                    hideNoSignalAndBlank();
+                public void onVideoAvailable(String id) {
+                    hideNoSignal();
                 }
 
                 @Override
-                public void onVideoUnavailable(String inputId, int reason) {
+                public void onVideoUnavailable(String id, int reason) {
                     showNoSignal();
                 }
             });
@@ -172,8 +184,10 @@ public final class SourceActivity extends Activity {
     }
 
     private void showNoSignal() {
-        handler.removeCallbacks(blank);
-        if (noSignal == null) {
+        if (!playing) {
+            return;
+        }
+        if (noSignal == null || noSignal.getParent() != root) {
             noSignal = new NoSignalView(this);
             root.addView(noSignal, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -184,7 +198,7 @@ public final class SourceActivity extends Activity {
         scheduleBlank();
     }
 
-    private void hideNoSignalAndBlank() {
+    private void hideNoSignal() {
         if (noSignal != null) {
             noSignal.setVisibility(View.GONE);
         }
@@ -196,25 +210,55 @@ public final class SourceActivity extends Activity {
 
     private void scheduleBlank() {
         handler.removeCallbacks(blank);
-        handler.postDelayed(blank, SCREENSAVER_MS);
+        int minutes = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SCREENSAVER, 5);
+        if (minutes > 0) {
+            handler.postDelayed(blank, minutes * 60L * 1000L);
+        }
+    }
+
+    private void wakeFromBlank() {
+        screenBlacked = false;
+        if (noSignal != null) {
+            noSignal.setVisibility(View.VISIBLE);
+        }
+        if (tvView != null) {
+            tvView.setVisibility(View.VISIBLE);
+        }
+        scheduleBlank();
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            // Any key wakes the screen saver.
-            if (tvView != null && noSignal != null) {
-                root.setBackgroundColor(0xFF000000);
-                noSignal.setVisibility(View.VISIBLE);
-                scheduleBlank();
+            if (screenBlacked) {
+                wakeFromBlank();
+                return true; // consume the wake-up key so it does not click underlying controls
+            }
+            if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
+                return true;
             }
         }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (playing && currentInputId != null && tvView != null) {
+            try {
+                tvView.tune(currentInputId, TvContract.buildChannelUriForPassthroughInput(currentInputId));
+                scheduleBlank();
+            } catch (Throwable t) {
+                showNoSignal();
+            }
+        }
+    }
+
+    @Override
     protected void onStop() {
-        super.onStop();
+        resumed = false;
+        handler.removeCallbacks(blank);
         if (tvView != null) {
             try {
                 tvView.reset();
@@ -222,6 +266,16 @@ public final class SourceActivity extends Activity {
                 // surface already gone
             }
         }
+        super.onStop();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (playing) {
+            showInputList();
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override

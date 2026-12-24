@@ -93,5 +93,24 @@ public final class SettingsActivity extends Activity {
         if (focus != null) {
             focus.requestFocus();
         }
+        String deep = getIntent().getStringExtra("open_section");
+        if (deep != null && deep.length() > 0) {
+            for (String[] item : SECTIONS) {
+                if (item[0].equals(deep)) {
+                    Intent si = new Intent(this, SectionActivity.class);
+                    si.putExtra("section", deep);
+                    startActivity(si);
+                    break;
+                }
+            }
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 }

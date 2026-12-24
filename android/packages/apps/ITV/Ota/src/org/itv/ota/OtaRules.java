@@ -22,6 +22,7 @@ import java.util.Map;
  */
 public final class OtaRules {
     public static final String E_PARSE = "E_PARSE";
+    public static final String E_IO = "E_IO";
     public static final String E_SHA256 = "E_SHA256";
     public static final String E_SIGNATURE = "E_SIGNATURE";
     public static final String E_ROLLBACK = "E_ROLLBACK_INDEX_TOO_LOW";
@@ -97,11 +98,75 @@ public final class OtaRules {
         }
         for (PayloadFile p : m.payload) {
             String actual = actualHashes.get(p.file);
-            if (actual == null || !actual.equalsIgnoreCase(p.sha256) || p.sha256.length() != 64) {
+            if (actual == null || !isHex64(p.sha256) || !actual.equalsIgnoreCase(p.sha256)) {
                 return E_SHA256 + ": " + p.file;
             }
         }
         return null;
+    }
+
+    /** Payload filename must be a flat file name of the expected kind (no directories, no zip-slip). */
+    public static boolean isSafePayloadName(String name, String kind) {
+        if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\")
+                || name.startsWith(".")) {
+            return false;
+        }
+        if ("app".equals(kind)) {
+            return name.toLowerCase(java.util.Locale.ROOT).endsWith(".apk");
+        }
+        if ("system".equals(kind)) {
+            return name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip");
+        }
+        return false;
+    }
+
+    /**
+     * Exact-set integrity rule: the archive payload/ entries must equal the signed manifest's
+     * declared payload files (no undeclared extra APK injected into the zip, none missing, no
+     * duplicates, byte sizes equal). Must run BEFORE any staged file is installed or handed to Recovery.
+     */
+    public static String verifyPayloadSet(Manifest m, Map<String, String> actualHashes,
+                                          Map<String, Long> actualSizes, java.util.Set<String> archiveNames) {
+        if (!"app".equals(m.kind) && !"system".equals(m.kind)) {
+            return E_PARSE + ": invalid kind " + m.kind;
+        }
+        if (m.payload.isEmpty()) {
+            return E_PARSE + ": payload empty";
+        }
+        java.util.Set<String> declared = new java.util.HashSet<String>();
+        for (PayloadFile p : m.payload) {
+            if (!isSafePayloadName(p.file, m.kind)) {
+                return E_PARSE + ": unsafe or wrong-type payload name " + p.file;
+            }
+            if (!declared.add(p.file)) {
+                return E_PARSE + ": duplicate manifest payload " + p.file;
+            }
+            if (p.size <= 0) {
+                return E_PARSE + ": invalid payload size " + p.file;
+            }
+        }
+        if (!archiveNames.equals(declared)) {
+            return E_PARSE + ": zip payload files do not match signed manifest";
+        }
+        for (PayloadFile p : m.payload) {
+            Long sz = actualSizes.get(p.file);
+            if (sz == null || sz.longValue() != p.size) {
+                return E_SHA256 + ": size mismatch " + p.file;
+            }
+        }
+        return verifyPayloadHashes(m, actualHashes);
+    }
+
+    public static boolean isHex64(String s) {
+        if (s == null || s.length() != 64) {
+            return false;
+        }
+        for (int i = 0; i < 64; i++) {
+            if (Character.digit(s.charAt(i), 16) < 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Steps 2-4 of the verification order. Returns outcome with code==null on success. */

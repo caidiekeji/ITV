@@ -35,17 +35,12 @@ SELINUX_LABEL = "u:object_r:system_file:s0"
 SELINUX_PROBE = ["/system/priv-app/ITV*", "/system/media/bootanimation.zip", "/system/etc/init/init.itv.rc",
                  "/system/etc/permissions/privapp-permissions-itv.xml", "/system/usr/keylayout/*.kl",
                  "/system/build.prop"]
-HOME_FOCUS_TEXTS = {"升级", "商店", "设置", "维护", "诊断", "向导", "全部应用"}
-SHOTS = [
-    # (action, activity to expect, screenshot name, settle seconds)
-    ("home", "org.itv.launcher", "real-01-home.png", 3),
-    ("key:KEYCODE_DPAD_DOWN", "org.itv.launcher", "real-02-home-focus.png", 1.2),
-    ("am:org.itv.settings/org.itv.settings.SettingsActivity", "org.itv.settings", "real-03-settings.png", 2.5),
-    ("am:org.itv.store/org.itv.store.StoreActivity", "org.itv.store", "real-04-store.png", 2.5),
-    ("am:org.itv.ota/org.itv.ota.OtaActivity", "org.itv.ota", "real-05-ota.png", 2.5),
-    ("am:org.itv.diag/org.itv.diag.DiagActivity", "org.itv.diag", "real-06-diag.png", 2.5),
-    ("am:org.itv.maintainer/org.itv.maintainer.MainActivity", "org.itv.maintainer", "real-07-maintainer.png", 2.5),
-    ("am:org.itv.setup/org.itv.setup.SetupActivity", "org.itv.setup", "real-08-setup.png", 2.5),
+HOME_FOCUS_TEXTS = {"商店", "信号源", "网络", "设置", "全部应用"}
+SELINUX_PROBE.append("/system/etc/default-permissions/default-permissions-itv.xml")
+EXPECTED_CANONICAL_SHOTS = [
+    "real-01-home.png", "real-02-home-focus.png", "real-03-settings.png", "real-04-store.png",
+    "real-05-ota.png", "real-06-diag.png", "real-07-maintainer.png", "real-08-setup.png",
+    "real-09-home-with-app.png",
 ]
 
 
@@ -342,6 +337,72 @@ def is_blank(stats):
     return not stats or stats["non_dark"] < 0.01 or stats["colors"] < 3
 
 
+
+def xml_nodes(xml):
+    if not xml or "<" not in xml:
+        return []
+    try:
+        root = etree.fromstring(xml[xml.index("<"):])
+    except Exception:
+        return []
+    return list(root.iter("node"))
+
+
+def xml_has_text(xml, text, exact=False):
+    for e in xml_nodes(xml):
+        t = e.attrib.get("text") or ""
+        if (t == text) if exact else (text in t):
+            return True
+    return False
+
+
+def find_text_centers(xml, text, exact=False):
+    out = []
+    for e in xml_nodes(xml):
+        t = e.attrib.get("text") or ""
+        if not ((t == text) if exact else t.startswith(text)):
+            continue
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", e.attrib.get("bounds", ""))
+        if m:
+            x1, y1, x2, y2 = (int(g) for g in m.groups())
+            if x2 > x1 and y2 > y1:
+                out.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    return out
+
+
+def ui_dump(emu, attempts=3):
+    xml = ""
+    for _ in range(attempts):
+        emu.adb_sh(["shell", "uiautomator", "dump", "/sdcard/itv_ui.xml"], timeout=60)
+        rc, xml = emu.adb_sh(["shell", "cat", "/sdcard/itv_ui.xml"], timeout=30)
+        if "<node" in xml:
+            return xml
+        time.sleep(2)
+    return xml
+
+
+def tap_text(emu, text, exact=True):
+    xml = ui_dump(emu)
+    centers = find_text_centers(xml, text, exact=exact)
+    if not centers:
+        return False
+    x, y = centers[0]
+    emu.adb_sh(["shell", "input", "tap", str(x), str(y)], timeout=30)
+    time.sleep(1.5)
+    return True
+
+
+def wait_xml_text(emu, text, exact=False, timeout=25):
+    deadline = time.time() + timeout
+    xml = ""
+    while time.time() < deadline:
+        xml = ui_dump(emu, attempts=1)
+        if xml_has_text(xml, text, exact=exact):
+            return True, xml
+        time.sleep(2)
+    return False, xml
+
+
 def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeout=600, keep=False):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -360,6 +421,20 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
     }
     stock = None
     t0 = time.time()
+    tmp_dirs = []
+
+    def record_shot(name, expect_pkg):
+        path = out / "screenshots" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ok = screencap(emu, path)
+        st = png_stats(path) if ok else None
+        result["screenshots"].append({
+            "file": "screenshots/" + name, "activity": resumed_activity(emu),
+            "expect_package": expect_pkg, "size": path.stat().st_size if path.exists() else 0,
+            "blank": is_blank(st), "stats": st,
+        })
+        return ok
+
     try:
         stock = emu.prepare_sysdir(image)
         emu.create_avd()
@@ -368,134 +443,305 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         emu.wait_boot()
         result["boot_seconds"] = round(time.time() - t0, 1)
 
-        # give the launcher + provisioning a moment to settle, then hide the phone decor to mimic TV
         time.sleep(8)
         emu.adb_sh(["shell", "settings", "put", "global", "policy_control", "immersive.full=*"], timeout=20)
 
-        # wait until the resolved HOME is ITVLauncher (provisioners disable themselves after first boot)
-        home = ""
+        # Observe cold-boot foreground activity without launching anything manually.
         deadline = time.time() + 120
+        initial_resumed = ""
+        while time.time() < deadline:
+            initial_resumed = resumed_activity(emu)
+            if component_is(initial_resumed, "org.itv.setup", "SetupActivity"):
+                break
+            time.sleep(3)
+
+        home = ""
+        deadline = time.time() + 60
         while time.time() < deadline:
             home = resolve_home(emu)
             if "org.itv.launcher" in home:
                 break
             time.sleep(3)
-        time.sleep(5)
 
         def check(name, ok, detail):
             result["checks"].append({"name": name, "ok": bool(ok), "detail": str(detail)[:400]})
-            print("[%s] %s: %s" % ("PASS" if ok else "FAIL", name, str(detail)[:160]))
+            print("[%s] %s: %s" % ("PASS" if ok else "FAIL", name, str(detail)[:160]), flush=True)
 
-        # 1) build props injected into build.prop
         bad = []
         for k, v in manifest["props"].items():
             rc, got = emu.adb_sh(["shell", "getprop", k], timeout=15)
             if got.strip() != v:
                 bad.append("%s=%r (want %r)" % (k, got.strip(), v))
-        check("build_props", not bad, "all %d ro.itv.* props match" % len(manifest["props"]) if not bad else bad)
+        check("build_props", not bad, "all %d props match (incl. rollback_index=0)" % len(manifest["props"]) if not bad else bad)
 
-        # 2) base API level
         rc, api = emu.adb_sh(["shell", "getprop", "ro.build.version.sdk"], timeout=15)
         check("android_sdk", api.strip() == str(manifest["base"].get("android_sdk")),
               "ro.build.version.sdk=%s" % api.strip())
 
-        # 3) ITV suite installed as system packages
         rc, pkgs = emu.adb_sh(["shell", "pm", "list", "packages", "-s"], timeout=30)
         missing = [a["package"] for a in manifest["apks"] if a["package"] and ("package:" + a["package"]) not in pkgs]
         check("itv_packages_installed", not missing,
-              "%d/%d ITV packages present in pm list -s" % (len(manifest["apks"]) - len(missing), len(manifest["apks"]))
-              if not missing else "missing: %s" % missing)
-
-        # 4) stock launcher gone, ITVLauncher is the HOME
+              "%d ITV packages present" % len(manifest["apks"]) if not missing else "missing: %s" % missing)
         stock_gone = "package:com.android.launcher3" not in pkgs
         check("stock_launcher_removed", stock_gone, "com.android.launcher3 absent=%s" % stock_gone)
-        check("home_is_itv_launcher", component_is(home, "org.itv.launcher", "HomeActivity"),
-              "resolved HOME: %s" % home)
+        check("home_is_itv_launcher", component_is(home, "org.itv.launcher", "HomeActivity"), "resolved HOME: %s" % home)
+        check("device_provisioned", emu.adb_sh(["shell", "settings", "get", "global", "device_provisioned"])[1].strip() == "1",
+              "device_provisioned checked")
 
-        # 5) the resumed (foreground) activity is our launcher
-        resumed = resumed_activity(emu)
-        check("resumed_is_itv_home", "org.itv.launcher" in resumed, "resumed: %s" % resumed)
+        bloat = {"com.android.calculator", "com.android.calculator2", "com.android.calendar",
+                 "com.android.email", "com.android.browser"}
+        present_bloat = sorted(p for p in bloat if ("package:" + p) in pkgs)
+        check("fr13_phone_apps_removed", not present_bloat, "present=%s" % present_bloat)
 
-        # 6) injected files inside the booted system match the build (bootanimation + launcher apk)
+        launcher_pkgs = set()
+        for cat in ("android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER"):
+            rc, out_q = emu.adb_sh(["shell", "pm", "query-activities", "--brief", "-a",
+                                    "android.intent.action.MAIN", "-c", cat], timeout=60)
+            for m in re.finditer(r"([A-Za-z0-9_.]+)/(?:\.?[A-Za-z0-9_.]+)", out_q):
+                launcher_pkgs.add(m.group(1))
+        internal_home = {"org.itv.ota", "org.itv.diag", "org.itv.maintainer", "org.itv.setup"}
+        check("launcher_intent_excludes_internal_tools",
+              "org.itv.store" in launcher_pkgs and not (internal_home & launcher_pkgs),
+              "launcher packages=" + repr(sorted(launcher_pkgs)))
+
         boot_sha = [i["sha256"] for i in manifest["injected"] if i["kind"] == "bootanimation"]
         if boot_sha:
             got_sha = device_sha(emu, "/system/media/bootanimation.zip")
             check("bootanimation_in_image", got_sha == boot_sha[0], "device=%s" % got_sha[:16])
-        launcher_sha = manifest["apks"][0]["sha256"]
+        launcher_sha = [a["sha256"] for a in manifest["apks"] if a["package"] == "org.itv.launcher"][0]
         got_sha = device_sha(emu, "/system/priv-app/ITVLauncher/ITVLauncher.apk")
         check("launcher_apk_in_image", got_sha == launcher_sha, "device=%s" % got_sha[:16])
 
-        # 6b) SELinux labels on everything itv-image created (enforcing Android denies priv_app unlabeled files)
         rc, lsz = emu.adb_sh(["shell", "ls -Zd " + " ".join(SELINUX_PROBE)], timeout=30)
         rows = [l.strip() for l in lsz.splitlines() if l.strip()]
-        if "u:object_r" not in lsz:                      # ls without -Z support: fall back to toybox stat
+        if "u:object_r" not in lsz:
             rc, lsz = emu.adb_sh(["shell", "stat -c '%C %n' " + " ".join(SELINUX_PROBE)], timeout=30)
             rows = [l.strip() for l in lsz.splitlines() if l.strip()]
         unl = [l for l in rows if SELINUX_LABEL not in l]
         check("selinux_labels", not unl and len(rows) >= 12,
               "%d paths labeled %s" % (len(rows), SELINUX_LABEL) if not unl and len(rows) >= 12
-              else "bad/missing (%d rows): %s" % (len(rows), (unl or rows)[:6]))
+              else "bad/missing: %s" % (unl or rows)[:6])
         rc, lc = emu.adb_sh(["logcat", "-d"], timeout=60)
         avc = [l.strip() for l in lc.splitlines()
                if "avc: denied" in l and ("itv" in l.lower() or "unlabeled" in l)]
-        check("no_selinux_denials", not avc, "avc denials touching ITV/unlabeled: %d" % len(avc) if not avc
-              else avc[:3])
+        check("no_selinux_denials", not avc, "avc denials touching ITV/unlabeled: %d" % len(avc) if not avc else avc[:3])
 
-        # 7) first-boot provisioning completed (the AOSP provisioner ran before our launcher took over)
-        rc, prov = emu.adb_sh(["shell", "settings", "get", "global", "device_provisioned"], timeout=20)
-        check("device_provisioned", prov.strip() == "1", "device_provisioned=%s" % prov.strip())
+        # ---- First-boot wizard (auto-started once on factory state, never afterwards) ----
+        check("first_boot_wizard_auto_started", component_is(initial_resumed, "org.itv.setup", "SetupActivity"),
+              initial_resumed)
+        if initial_resumed.startswith("org.itv.setup/"):
+            record_shot("real-08-setup.png", "org.itv.setup")
+        wizard_steps = 0
+        for _ in range(18):
+            cur = resumed_activity(emu)
+            if cur.startswith("org.itv.launcher/"):
+                break
+            tapped = False
+            for label in ("开始设置", "继续", "跳过（离线可用）", "进入桌面"):
+                if tap_text(emu, label, exact=True):
+                    tapped = True
+                    wizard_steps += 1
+                    break
+            if not tapped:
+                emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_DPAD_CENTER"], timeout=20)
+                time.sleep(1.5)
+                wizard_steps += 1
+        time.sleep(3)
+        after_wizard = resumed_activity(emu)
+        setup_flag = emu.adb_sh(["shell", "settings", "get", "global", "itv_setup_done"])[1].strip()
+        check("first_boot_wizard_completes_and_persists",
+              after_wizard.startswith("org.itv.launcher/") and setup_flag == "1",
+              "resumed=%s flag=%s steps=%d" % (after_wizard, setup_flag, wizard_steps))
+        emu.adb_sh(["shell", "am", "force-stop", "org.itv.launcher"], timeout=20)
+        emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_HOME"], timeout=20)
+        time.sleep(4)
+        relaunched = resumed_activity(emu)
+        check("wizard_not_reshown_after_home_relaunch", relaunched.startswith("org.itv.launcher/"), relaunched)
 
-        # 8) launcher process alive
-        rc, pid = emu.adb_sh(["shell", "pidof", "org.itv.launcher"], timeout=15)
-        check("launcher_process_alive", bool(pid.strip()), "pid=%s" % pid.strip())
-
-        # 8b) the home screen opens with a visible focused item (cold-start default focus).
-        # The first CI run of the scale-based focus shipped a home where nothing was focused until
-        # the first key press; the screenshot alone looked fine, so assert the focused node.
         focused, dump_out = ui_focus_texts(emu)
         result["home_focus"] = focused
-        result["home_focus_dump"] = dump_out
         ok_focus = any(t.split(":", 1)[-1] in HOME_FOCUS_TEXTS for t in focused)
-        check("home_default_focus", ok_focus,
-              "focused: %s" % (focused if focused else "none (dump: %s)" % (dump_out or "empty")))
+        check("home_default_focus", ok_focus, "focused: %s" % focused)
+        record_shot("real-01-home.png", "org.itv.launcher")
+        emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_DPAD_DOWN"], timeout=20)
+        time.sleep(1.2)
+        focused2, _ = ui_focus_texts(emu)
+        check("home_dpad_down_focuses_quick_row",
+              any(t.split(":", 1)[-1] in {"信号源", "网络", "设置", "全部应用"} for t in focused2), focused2)
+        record_shot("real-02-home-focus.png", "org.itv.launcher")
 
-        # 9) real screenshots from the booted image: right app in front, and not a blank frame
-        shots_dir = out / "screenshots"
-        shots_dir.mkdir(parents=True, exist_ok=True)
-        for action, expect, name, settle in SHOTS:
-            path = shots_dir / name
-            if action.startswith("am:"):
-                rc, out_am = emu.adb_sh(["shell", "am", "start", "-n", action[3:]], timeout=30)
-                started = "Error" not in out_am and "Exception" not in out_am
-                if not started:
-                    print("[WARN] am start %s -> %s" % (action[3:], out_am.strip()[:200]))
-            elif action.startswith("key:"):
-                emu.adb_sh(["shell", "input", "keyevent", action[4:]], timeout=20)
-            time.sleep(settle)
-            if screencap(emu, path):
-                st = png_stats(path)
-                blank = is_blank(st)
-                if blank:                       # keep the accessibility tree of a blank screen for debugging
-                    emu.adb_sh(["shell", "uiautomator dump /sdcard/itv_ui.xml"], timeout=60)
-                    emu.adb_sh(["pull", "/sdcard/itv_ui.xml", str(shots_dir / (name[:-4] + ".ui.xml"))], timeout=60)
-                result["screenshots"].append({"file": "screenshots/" + name, "activity": resumed_activity(emu),
-                                              "expect_package": expect, "size": path.stat().st_size,
-                                              "blank": blank, "stats": st})
-        check("screenshots_captured", len(result["screenshots"]) == len(SHOTS),
-              "%d/%d screenshots" % (len(result["screenshots"]), len(SHOTS)))
+        # ---- Prepare signed OTA packages on host (CI decoded keys) + adversarial extra payload ----
+        sys.path.insert(0, str(ROOT / "android" / "tools" / "itv" / "ota"))
+        import itv_ota_pack
+        patch_date = emu.adb_sh(["shell", "getprop", "ro.build.version.security_patch"])[1].strip() or "2019-01-01"
+        ota_tmp = Path(tempfile.mkdtemp(prefix="itv_ci_ota_"))
+        tmp_dirs.append(ota_tmp)
+        diag_apk = ROOT / "out" / "apk" / "ITVDiag.apk"
+        good_zip = ota_tmp / "itv_ota_good.zip"
+        evil_zip = ota_tmp / "itv_ota_evil.zip"
+        key_path = ROOT / "keys" / "itv_ota_private.pem"
+        pack_err = ""
+        if key_path.exists() and diag_apk.exists():
+            try:
+                itv_ota_pack.pack("app", "5.0.0-ci-verify", 50000, 3, patch_date,
+                                  "CI loopback OTA", str(key_path), [str(diag_apk)], str(good_zip))
+                shutil.copyfile(str(good_zip), str(evil_zip))
+                with zipfile.ZipFile(str(evil_zip), "a", compression=zipfile.ZIP_STORED) as zf:
+                    zf.write(str(diag_apk), "payload/undeclared_extra.apk")
+            except Exception as e:
+                pack_err = repr(e)
+        else:
+            pack_err = "missing key=%s or diag apk=%s" % (key_path.exists(), diag_apk.exists())
+        emu.adb_sh(["shell", "mkdir", "-p", "/sdcard/Download"], timeout=20)
+        if good_zip.exists() and evil_zip.exists():
+            emu.adb_sh(["push", str(good_zip), "/sdcard/Download/itv_ota_good.zip"], timeout=120)
+            emu.adb_sh(["push", str(evil_zip), "/sdcard/Download/itv_ota_evil.zip"], timeout=120)
+        emu.adb_sh(["shell", "chmod", "644", "/sdcard/Download/itv_ota_good.zip", "/sdcard/Download/itv_ota_evil.zip"], timeout=30)
+        emu.adb_sh(["shell", "pm", "grant", "org.itv.ota", "android.permission.READ_EXTERNAL_STORAGE"], timeout=30)
+        dl_ls = emu.adb_sh(["shell", "ls", "/sdcard/Download/"], timeout=20)[1]
+        check("ota_test_packages_staged", "itv_ota_good.zip" in dl_ls and "itv_ota_evil.zip" in dl_ls,
+              pack_err or dl_ls[:200])
+
+        # ---- Real user path: Settings -> 系统 -> 系统更新 ----
+        emu.adb_sh(["shell", "am", "start", "-n", "org.itv.settings/.SettingsActivity"], timeout=30)
+        time.sleep(3)
+        record_shot("real-03-settings.png", "org.itv.settings")
+        ok_sys = tap_text(emu, "系统", exact=True)
+        time.sleep(0.8)
+        ok_ota_row = tap_text(emu, "系统更新", exact=True)
+        time.sleep(3)
+        ota_resumed = resumed_activity(emu)
+        check("settings_system_opens_ota_real_path",
+              ok_sys and ok_ota_row and component_is(ota_resumed, "org.itv.ota", "OtaActivity"),
+              "tap_sys=%s tap_ota=%s resumed=%s" % (ok_sys, ok_ota_row, ota_resumed))
+
+        found_list, _ = wait_xml_text(emu, "itv_ota_evil.zip", exact=False, timeout=15)
+        check("ota_lists_downloaded_zips", found_list, "listed=%s" % found_list)
+        # Test adversarial package first; it must fail verification without ever reaching install confirmation.
+        tap_text(emu, "itv_ota_evil.zip", exact=False)
+        rejected, rej_xml = wait_xml_text(emu, "E_PARSE", exact=False, timeout=40)
+        check("ota_adversarial_extra_payload_rejected",
+              rejected and not xml_has_text(rej_xml, "确认安装升级包", exact=False), "rejected=%s" % rejected)
+
+        tap_text(emu, "itv_ota_good.zip", exact=False)
+        verified, _ = wait_xml_text(emu, "确认安装升级包", exact=False, timeout=40)
+        check("ota_valid_signed_package_verifies", verified, "verified=%s" % verified)
+        record_shot("real-05-ota.png", "org.itv.ota")
+        if verified:
+            tap_text(emu, "确认安装升级包", exact=False)
+            installed_ui, _ = wait_xml_text(emu, "系统组件更新完成", exact=False, timeout=120)
+            rbi = emu.adb_sh(["shell", "settings", "get", "global", "itv_g_itv_rollback_index"])[1].strip()
+            check("ota_real_install_and_rollback_index_persisted", installed_ui and rbi == "3",
+                  "ui=%s itv_g_itv_rollback_index=%s" % (installed_ui, rbi))
+        ok_log_btn = tap_text(emu, "导出升级日志", exact=False)
+        time.sleep(4)
+        ota_log_local = out / "pulled-ota-log.txt"
+        emu.adb_sh(["pull", "/sdcard/Android/data/org.itv.ota/files/ota/itv-ota-log.txt", str(ota_log_local)], timeout=60)
+        log_txt = ota_log_local.read_text(errors="ignore") if ota_log_local.exists() else ""
+        check("ota_log_export_real_file", ok_log_btn and ("VERIFY_OK" in log_txt or "INSTALL_OK" in log_txt), log_txt[-200:])
+
+        # ---- Store: verified catalog non-empty, real silent install of NextPlayer, Home refresh ----
+        emu.adb_sh(["shell", "am", "start", "-n", "org.itv.store/.StoreActivity"], timeout=30)
+        time.sleep(5)
+        store_xml = ui_dump(emu)
+        check("store_shows_verified_apps", xml_has_text(store_xml, "Next Player") and
+              not xml_has_text(store_xml, "商店暂无可用应用"), "nextplayer=" + str(xml_has_text(store_xml, "Next Player")))
+        record_shot("real-04-store.png", "org.itv.store")
+        tap_text(emu, "Next Player", exact=True)
+        time.sleep(1.5)
+        ok_install = tap_text(emu, "安装", exact=True)
+        pm_path = ""
+        open_btn_seen = False
+        install_deadline = time.time() + 180
+        while time.time() < install_deadline:
+            pm_path = emu.adb_sh(["shell", "pm", "path", "dev.anilbeesetti.nextplayer"], timeout=30)[1].strip()
+            open_btn_seen = xml_has_text(ui_dump(emu, attempts=1), "打开", exact=True)
+            if pm_path.startswith("package:") and open_btn_seen:
+                break
+            time.sleep(4)
+        check("store_silently_installs_nextplayer", ok_install and pm_path.startswith("package:") and open_btn_seen,
+              "pm_path=%s open_btn=%s" % (pm_path[:80], open_btn_seen))
+
+        emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_HOME"], timeout=20)
+        time.sleep(5)
+        home_xml = ui_dump(emu)
+        check("home_shows_store_installed_app",
+              (resumed_activity(emu) or "").startswith("org.itv.launcher/") and xml_has_text(home_xml, "Next Player"),
+              "has NextPlayer=%s" % xml_has_text(home_xml, "Next Player"))
+        record_shot("real-09-home-with-app.png", "org.itv.launcher")
+
+        # ---- Diagnostics & Maintainer reachable from Settings, export real pullable zips ----
+        emu.adb_sh(["shell", "am", "start", "-n", "org.itv.diag/.DiagActivity"], timeout=30)
+        time.sleep(3)
+        ok_diag_btn = tap_text(emu, "导出诊断包", exact=True)
+        diag_remote_dir = "/sdcard/Android/data/org.itv.diag/files/diag"
+        diag_ls = ""
+        for _ in range(15):
+            diag_ls = emu.adb_sh(["shell", "ls", diag_remote_dir], timeout=30)[1].strip()
+            if ".zip" in diag_ls:
+                break
+            time.sleep(2)
+        diag_local_dir = out / "pulled-diag"
+        diag_local_dir.mkdir(exist_ok=True)
+        diag_zip_ok = False
+        pulled_evidence = []
+        for fname in diag_ls.split():
+            if fname.endswith(".zip"):
+                local_f = diag_local_dir / fname
+                emu.adb_sh(["pull", diag_remote_dir + "/" + fname, str(local_f)], timeout=90)
+                try:
+                    with zipfile.ZipFile(str(local_f)) as zf:
+                        diag_zip_ok = zf.testzip() is None and "itv_probe.json" in zf.namelist() and "perf.json" in zf.namelist()
+                        pulled_evidence.append({"name": fname, "entries": zf.namelist(), "bytes": local_f.stat().st_size})
+                except Exception:
+                    diag_zip_ok = False
+        record_shot("real-06-diag.png", "org.itv.diag")
+        check("diag_export_valid_zip", ok_diag_btn and diag_zip_ok, diag_ls[:160])
+
+        emu.adb_sh(["shell", "am", "start", "-n", "org.itv.maintainer/.MainActivity"], timeout=30)
+        time.sleep(3)
+        tap_text(emu, "运行环境检查", exact=True)
+        ok_m_btn = tap_text(emu, "导出运行日志", exact=True)
+        m_remote_dir = "/sdcard/Android/data/org.itv.maintainer/files/maintainer"
+        m_ls = ""
+        for _ in range(15):
+            m_ls = emu.adb_sh(["shell", "ls", m_remote_dir], timeout=30)[1].strip()
+            if ".zip" in m_ls:
+                break
+            time.sleep(2)
+        m_local_dir = out / "pulled-maintainer"
+        m_local_dir.mkdir(exist_ok=True)
+        m_zip_ok = False
+        for fname in m_ls.split():
+            if fname.endswith(".zip"):
+                local_f = m_local_dir / fname
+                emu.adb_sh(["pull", m_remote_dir + "/" + fname, str(local_f)], timeout=90)
+                try:
+                    with zipfile.ZipFile(str(local_f)) as zf:
+                        m_zip_ok = zf.testzip() is None and len(zf.namelist()) >= 1
+                        pulled_evidence.append({"name": fname, "entries": zf.namelist(), "bytes": local_f.stat().st_size})
+                except Exception:
+                    m_zip_ok = False
+        record_shot("real-07-maintainer.png", "org.itv.maintainer")
+        check("maintainer_export_valid_zip", ok_m_btn and m_zip_ok, m_ls[:160])
+        result["pulled_exports"] = pulled_evidence
+
+        check("screenshots_captured",
+              set(EXPECTED_CANONICAL_SHOTS).issubset({s["file"].split("/")[-1] for s in result["screenshots"]}),
+              "%d/%d expected screenshots captured (%d total)" % (
+                  sum(1 for n in EXPECTED_CANONICAL_SHOTS if (out / "screenshots" / n).is_file()),
+                  len(EXPECTED_CANONICAL_SHOTS), len(result["screenshots"])))
         wrong = [s["file"] + " -> " + (s["activity"] or "?") for s in result["screenshots"]
                  if s["expect_package"] and not s["activity"].startswith(s["expect_package"])]
-        check("screens_show_expected_app", not wrong,
-              "all %d screenshots show the expected ITV app" % len(SHOTS) if not wrong else wrong)
+        check("screens_show_expected_app", not wrong and len(result["screenshots"]) >= len(EXPECTED_CANONICAL_SHOTS),
+              "all screenshots show expected ITV app" if not wrong else wrong)
         blanks = [s["file"] + " " + str(s["stats"]) for s in result["screenshots"] if s["blank"]]
-        check("screenshots_not_blank", not blanks and len(result["screenshots"]) == len(SHOTS),
+        check("screenshots_not_blank", not blanks and len(result["screenshots"]) >= len(EXPECTED_CANONICAL_SHOTS),
               "all screenshots have real UI content" if not blanks else blanks)
 
-        # 10) after all app launches: no ITV crash in the crash buffer, no crash/ANR dialog on screen
         rc, crash = emu.adb_sh(["logcat", "-d", "-b", "crash"], timeout=30)
         itv_crash = [l.strip() for l in crash.splitlines() if "org.itv" in l]
-        check("no_itv_crash", not itv_crash, "crash buffer entries for ITV: %d" % len(itv_crash) if not itv_crash
-              else itv_crash[:3])
+        check("no_itv_crash", not itv_crash, "crash buffer entries for ITV: %d" % len(itv_crash) if not itv_crash else itv_crash[:3])
         rc, wins = emu.adb_sh(["shell", "dumpsys window windows"], timeout=30)
         dialogs = [l.strip() for l in wins.splitlines()
                    if "Application Error" in l or "Application Not Responding" in l or "keeps stopping" in l]
@@ -504,7 +750,7 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         avc2 = [l.strip() for l in lc2.splitlines()
                 if "avc: denied" in l and ("itv" in l.lower() or "unlabeled" in l)]
         check("no_selinux_denials_after_launch", not avc2,
-              "avc denials after launching every app: %d" % len(avc2) if not avc2 else avc2[:3])
+              "avc denials after full user journey: %d" % len(avc2) if not avc2 else avc2[:3])
 
         result["device"] = {
             "fingerprint": emu.adb_sh(["shell", "getprop", "ro.build.fingerprint"])[1].strip(),
@@ -523,6 +769,8 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         emu.restore_sysdir(stock) if stock is not None else None
         if not keep:
             shutil.rmtree(str(emu.avd_dir()), ignore_errors=True)
+        for d in tmp_dirs:
+            shutil.rmtree(str(d), ignore_errors=True)
         result["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         result.setdefault("ok", False)
         dump_json(result, out / "boot-verify.json")

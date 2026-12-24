@@ -298,3 +298,26 @@ class OtaPackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class OtaExactSetTest(unittest.TestCase):
+    def test_verify_rejects_undeclared_extra_payload(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/tools/itv/ota"))
+        import itv_ota_pack
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            apk = d / "a.apk"
+            apk.write_bytes(b"fake-apk-bytes")
+            pkg = d / "ota.zip"
+            key = Path(__file__).resolve().parents[1] / "keys/itv_ota_private.pem"
+            pub = Path(__file__).resolve().parents[1] / "keys/itv_ota_public.pem"
+            if not key.exists():
+                self.skipTest("keys not decoded; run scripts/load_keys.sh")
+            r = itv_ota_pack.pack("app", "1.0", 1, 1, "2026-12-01", "", str(key), [str(apk)], str(pkg))
+            self.assertTrue(itv_ota_pack.verify(str(pkg), str(pub))["ok"])
+            # inject undeclared payload/evil.apk into the zip -> must be rejected as E_PARSE
+            with zipfile.ZipFile(pkg, "a", zipfile.ZIP_STORED) as z:
+                z.writestr("payload/evil.apk", b"evil-unsigned-apk")
+            res = itv_ota_pack.verify(str(pkg), str(pub))
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["code"], "E_PARSE")

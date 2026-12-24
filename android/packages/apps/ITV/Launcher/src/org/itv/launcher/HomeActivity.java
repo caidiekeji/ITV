@@ -54,6 +54,8 @@ public final class HomeActivity extends Activity {
     private LinearLayout home;
     private Osd osd;
     private View defaultFocus;
+    private FrameLayout rootFrame;
+    private boolean setupLaunched;
     private TextView timeView;
     private TextView dateView;
     private TextView netView;
@@ -84,6 +86,7 @@ public final class HomeActivity extends Activity {
         ItvRuntime.get().attach(this);
 
         FrameLayout root = new FrameLayout(this);
+        rootFrame = root;
         Itv.ambient(root);
         state = new StateView(this);
         root.addView(state, new FrameLayout.LayoutParams(
@@ -92,7 +95,6 @@ public final class HomeActivity extends Activity {
         Itv.applyOverscan(this, root);
         osd = Osd.attach(this);
 
-        applyFirstBootVolume();
         state.showLoading("正在准备桌面");
         handler.postDelayed(new Runnable() {
             @Override
@@ -102,21 +104,9 @@ public final class HomeActivity extends Activity {
         }, 60);
     }
 
-    private void applyFirstBootVolume() {
-        if (!ItvRuntime.get().prefs().contains(ItvRuntime.KEY_VOLUME)) {
-            Map<String, Object> args = new LinkedHashMap<String, Object>();
-            args.put("percent", Long.valueOf(20));
-            ItvRuntime.get().invoke(Capability.AUDIO_PASSTHROUGH, "set_volume", args);
-        }
-    }
-
     private void load(final boolean animate) {
         try {
             apps = AppRepository.load(this);
-            if (apps.isEmpty()) {
-                state.showEmpty("没有可显示的应用", "安装应用后回到桌面即可看到");
-                return;
-            }
             buildHome();
             SmoothScrollView scroll = new SmoothScrollView(this);
             Itv.allowOverflow(scroll);
@@ -177,10 +167,13 @@ public final class HomeActivity extends Activity {
         home.addView(buildClockBar());
 
         if (!compact) {
-            RowList posters = new RowList(this, "推荐");
+            RowList posters = new RowList(this, "应用");
             for (AppRepository.Entry e : AppRepository.recommended(apps, RECOMMEND_LIMIT)) {
                 final AppRepository.Entry app = e;
-                CardPoster p = new CardPoster(this, e.label, null, Itv.glyphFor(e.pkg), e.pkg);
+                if (!org.itv.capability.AppVisibility.isShelfApp(e.pkg)) {
+                    continue;
+                }
+                CardPoster p = CardPoster.forApp(this, e.label, e.pkg, e.icon);
                 p.setTag(e.pkg);
                 p.setClickable(true);
                 p.setOnClickListener(new View.OnClickListener() {
@@ -194,24 +187,51 @@ public final class HomeActivity extends Activity {
                     defaultFocus = p;
                 }
             }
+            if (defaultFocus == null) {
+                // Store is preinstalled on ITV; keep a reachable app shelf entry even in stripped ROMs.
+                CardPoster storePoster = new CardPoster(this, "应用商店", null, "bag", "org.itv.store");
+                storePoster.setTag("store-fallback");
+                storePoster.setClickable(true);
+                storePoster.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openStore();
+                    }
+                });
+                posters.addItem(storePoster, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, Itv.GRID_GAP_DP);
+                defaultFocus = storePoster;
+            }
             addRow(posters, 28);
 
-            // Six 5:3 icons on the exact same 1120dp grid: 6x160 + 5x32 = 1120dp.
-            RowList frequent = new RowList(this, "常用应用");
-            for (AppRepository.Entry e : AppRepository.frequent(this, apps, FREQUENT_LIMIT)) {
-                frequent.addItem(appTile(e), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
-            }
-            AppIconView all = AppIconView.forGlyph(this, "全部应用", "apps", null);
-            all.setLabelOnFocusOnly(true);
-            all.setClickable(true);
-            all.setOnClickListener(new View.OnClickListener() {
+            // Home-user quick functions on the exact same 1120dp grid; engineering tools live in Settings.
+            RowList quick = new RowList(this, "快捷功能");
+            quick.addItem(quickTile("信号源", "source", "org.itv.diag", new Runnable() {
                 @Override
-                public void onClick(View v) {
+                public void run() {
+                    startActivity(new Intent(HomeActivity.this, SourceActivity.class));
+                }
+            }), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
+            quick.addItem(quickTile("网络", "network", "org.itv.ota", new Runnable() {
+                @Override
+                public void run() {
+                    openSettingsSection("network");
+                }
+            }), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
+            quick.addItem(quickTile("设置", "gear", "org.itv.settings", new Runnable() {
+                @Override
+                public void run() {
+                    Intent si = new Intent(Intent.ACTION_MAIN);
+                    si.setClassName("org.itv.settings", "org.itv.settings.SettingsActivity");
+                    startActivity(si);
+                }
+            }), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
+            quick.addItem(quickTile("全部应用", "apps", null, new Runnable() {
+                @Override
+                public void run() {
                     startActivity(new Intent(HomeActivity.this, AppsActivity.class));
                 }
-            });
-            frequent.addItem(all, AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
-            addRow(frequent, 28);
+            }), AppIconView.ICON_W_DP, -1, Itv.GRID_GAP_DP);
+            addRow(quick, 28);
         } else {
             // T3/T4 compact: 4-column grid of 5:3 icons (labels always shown, no shelves).
             LinearLayout grid = new LinearLayout(this);
@@ -242,6 +262,75 @@ public final class HomeActivity extends Activity {
             glp.topMargin = Itv.dp(this, 18);
             home.addView(grid, glp);
         }
+    }
+
+    private View quickTile(String label, String glyph, String seed, final Runnable action) {
+        AppIconView icon = AppIconView.forGlyph(this, label, glyph, seed).setLabelOnFocusOnly(true);
+        icon.setClickable(true);
+        icon.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                action.run();
+            }
+        });
+        return icon;
+    }
+
+    private void openStore() {
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.setClassName("org.itv.store", "org.itv.store.StoreActivity");
+            startActivity(i);
+        } catch (Throwable t) {
+            osd.toast("应用商店不可用");
+        }
+    }
+
+    private void openSettingsSection(String section) {
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.setClassName("org.itv.settings", "org.itv.settings.SettingsActivity");
+            i.putExtra("open_section", section);
+            startActivity(i);
+        } catch (Throwable t) {
+            osd.toast("设置应用不可用");
+        }
+    }
+
+    /** First-boot Setup Wizard: runs once after provision, then never appears as a desktop icon. */
+    private void maybeLaunchSetup() {
+        if (setupLaunched) {
+            return;
+        }
+        int done = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SETUP_DONE, 0);
+        try {
+            if (android.provider.Settings.Global.getInt(getContentResolver(), ItvRuntime.KEY_SETUP_DONE, 0) == 1) {
+                done = 1;
+            }
+        } catch (Throwable ignored) {
+            // use prefs value above
+        }
+        if (done == 1 || ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SETUP_DONE, 0) == 1) {
+            return;
+        }
+        try {
+            if (android.provider.Settings.Global.getInt(getContentResolver(), "device_provisioned", 0) != 1) {
+                return;
+            }
+        } catch (Throwable ignored) {
+            // keep conservative: only auto-launch once device is provisioned
+        }
+        setupLaunched = true;
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent().setClassName("org.itv.setup", "org.itv.setup.SetupActivity"));
+                } catch (Throwable t) {
+                    setupLaunched = false;
+                }
+            }
+        }, 350);
     }
 
     private void addRow(View row, int topMarginDp) {
@@ -387,7 +476,13 @@ public final class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (built && refreshOnResume) {
+        if (rootFrame != null) {
+            Itv.applyOverscan(this, rootFrame);
+        }
+        maybeLaunchSetup();
+        // Always reload on resume: apps may have been installed/uninstalled in Store or Settings
+        // without Home.launch() running (previously new installs never appeared until reboot).
+        if (built) {
             refreshOnResume = false;
             load(false);
         }
@@ -474,27 +569,10 @@ public final class HomeActivity extends Activity {
                 adjustVolume(kc == KeyEvent.KEYCODE_VOLUME_UP ? 5 : -5);
                 return true;
             }
-            String action = ItvRuntime.get().keymap().get(Integer.valueOf(kc));
-            if ("source".equals(action)) {
-                startActivity(new Intent(HomeActivity.this, SourceActivity.class));
+            if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
                 return true;
             }
-            if ("apps".equals(action)) {
-                startActivity(new Intent(HomeActivity.this, AppsActivity.class));
-                return true;
-            }
-            if ("settings".equals(action)) {
-                Intent s = new Intent(Intent.ACTION_MAIN);
-                s.addCategory(Intent.CATEGORY_LAUNCHER);
-                s.setClassName("org.itv.settings", "org.itv.settings.SettingsActivity");
-                try {
-                    startActivity(s);
-                } catch (Throwable ignored) {
-                    // ITVSettings not installed on this device
-                }
-                return true;
-            }
-            int dir = direction(kc);
+            int dir = direction(event.getKeyCode());
             if (dir != 0) {
                 View cur = getCurrentFocus();
                 if (cur == null) {
@@ -521,7 +599,10 @@ public final class HomeActivity extends Activity {
     }
 
     private void adjustVolume(int delta) {
-        int cur = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_VOLUME, 20);
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        int max = am == null ? 25 : am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        int idx = am == null ? 5 : am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        int cur = max > 0 ? Math.round(idx * 100f / max) : 20;
         int next = Math.max(0, Math.min(100, cur + delta));
         // Adjust in steps of 5 but keep 0..100; Osd shows 10 segments like the spec.
         Map<String, Object> args = new LinkedHashMap<String, Object>();

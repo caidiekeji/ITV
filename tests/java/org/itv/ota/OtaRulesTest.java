@@ -237,4 +237,44 @@ public class OtaRulesTest {
         byte[] sig = readAll(new File(root, "keys/itv_ota_public.pem"));
         assertNotNull(OtaRules.publicKey(new String(sig, "UTF-8")));
     }
+
+    @Test
+    public void payloadSetRejectsUndeclaredExtraApkAndUnsafeNames() throws Exception {
+        String h = repeatHex('a');
+        String mJson = "{\"kind\":\"app\",\"version_name\":\"1\",\"version_code\":2,\"rollback_index\":1,"
+            + "\"patch_date\":\"2026-12-01\",\"payload\":[{\"file\":\"good.apk\",\"sha256\":\"" + h
+            + "\",\"size\":10}]}";
+        OtaRules.Manifest m = OtaRules.parseManifest(mJson.getBytes("UTF-8"));
+        java.util.Map<String, String> hashes = new java.util.HashMap<String, String>();
+        hashes.put("good.apk", h);
+        java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
+        sizes.put("good.apk", 10L);
+
+        org.junit.Assert.assertNull(OtaRules.verifyPayloadSet(m, hashes, sizes,
+                new java.util.HashSet<String>(java.util.Arrays.asList("good.apk"))));
+        org.junit.Assert.assertNotNull(OtaRules.verifyPayloadSet(m, hashes, sizes,
+                new java.util.HashSet<String>(java.util.Arrays.asList("good.apk", "evil.apk"))));
+        org.junit.Assert.assertNotNull(OtaRules.verifyPayloadSet(m, hashes, sizes, new java.util.HashSet<String>()));
+
+        sizes.put("good.apk", 11L);
+        org.junit.Assert.assertNotNull(OtaRules.verifyPayloadSet(m, hashes, sizes,
+                new java.util.HashSet<String>(java.util.Arrays.asList("good.apk"))));
+        sizes.put("good.apk", 10L);
+
+        org.junit.Assert.assertFalse(OtaRules.isSafePayloadName("../evil.apk", "app"));
+        org.junit.Assert.assertFalse(OtaRules.isSafePayloadName("a/b.apk", "app"));
+        org.junit.Assert.assertFalse(OtaRules.isSafePayloadName("x.zip", "app"));
+        org.junit.Assert.assertTrue(OtaRules.isSafePayloadName("system-ota.zip", "system"));
+        org.junit.Assert.assertFalse(OtaRules.isSafePayloadName("system-ota.apk", "system"));
+
+        m.kind = "bogus";
+        org.junit.Assert.assertNotNull(OtaRules.verifyPayloadSet(m, hashes, sizes,
+                new java.util.HashSet<String>(java.util.Arrays.asList("good.apk"))));
+    }
+
+    private static String repeatHex(char c) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 64; i++) b.append(c);
+        return b.toString();
+    }
 }

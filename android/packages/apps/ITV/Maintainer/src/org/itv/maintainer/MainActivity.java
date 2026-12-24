@@ -2,31 +2,39 @@ package org.itv.maintainer;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Debug;
+import android.os.Environment;
 import android.os.PowerManager;
+import android.os.StatFs;
 import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
+import org.itv.capability.Capability;
 import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
 
+import java.io.File;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Maintainer UI: health status, self-check, log export, recovery rollback (FR-10). */
+/**
+ * On-demand system maintenance (Settings -> System -> 系统维护, never a desktop icon).
+ * No fake watchdog, no automatic recovery reboot on normal reboots, no unconditional self-check pass.
+ */
 public final class MainActivity extends Activity {
-    private LinearLayout col;
+    private android.widget.LinearLayout col;
     private Osd osd;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private String lastCheck = "";
+    private String statusLine = "";
+    private boolean initialFocusDone;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,13 +42,12 @@ public final class MainActivity extends Activity {
         ItvRuntime.init(this);
         Itv.setupWindow(this);
         ItvRuntime.get().attach(this);
-
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
         col = SettingRow.container(this);
         col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        sv.addView(col, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
         Itv.applyOverscan(this, sv);
         osd = Osd.attach(this);
@@ -55,123 +62,103 @@ public final class MainActivity extends Activity {
 
     private void render() {
         col.removeAllViews();
-        col.addView(Itv.titleRow(this, "shield", "维护与自愈"));
-        SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
-        long hb = ItvRuntime.get().prefs().getLong(MaintainerService.KEY_HEARTBEAT, 0);
-        boolean running = hb > 0 && System.currentTimeMillis() - hb < 90000;
-        int attempts = ItvRuntime.get().prefs().getInt(MaintainerService.KEY_BOOT_ATTEMPTS, 0);
+        col.addView(Itv.titleRow(this, "shield", "系统维护"));
 
-        addRow("守护服务", "START_STICKY，30 秒心跳，60 秒无异常视为启动成功",
-                running ? "运行中" : "未运行", null);
-        addRow("启动失败计数", "连续 3 次启动失败 → 尝试回滚到 Recovery", String.valueOf(attempts), null);
-        addRow("最近心跳", hb == 0 ? "暂无" : new java.text.SimpleDateFormat("HH:mm:ss", Locale.US).format(new java.util.Date(hb)), "", null);
-
+        StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
+        long free = sf.getAvailableBytes();
+        addRow("内部可用空间", "数据分区剩余容量", formatMb(free / (1024 * 1024)), null);
         ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
-        addRow("系统内存", "可用 / 总计", String.format(Locale.US, "%d MB / %d MB",
-                mi.availMem / (1024 * 1024), mi.totalMem / (1024 * 1024)), null);
-        try {
-            Debug.MemoryInfo[] pis = am.getProcessMemoryInfo(new int[]{android.os.Process.myPid()});
-            if (pis != null && pis.length > 0) {
-                addRow("本进程内存 (PSS)", "常驻内存", pis[0].getTotalPss() / 1024 + " MB", null);
-            }
-        } catch (Throwable ignored) {
-            // process stats unavailable
-        }
-        try {
-            List<ActivityManager.RunningServiceInfo> svcs = am.getRunningServices(100);
-            addRow("可见服务数", "常驻预算 ≤25（Android 8+ 仅本应用可见）", String.valueOf(svcs == null ? 0 : svcs.size()), null);
-        } catch (Throwable ignored) {
-            // hidden on newer platforms
-        }
-        if (!lastCheck.isEmpty()) {
-            addRow("自检结果", "", lastCheck, null);
+        addRow("可用运行内存", "空闲内存 / 总内存", formatMb(mi.availMem / (1024 * 1024)) + " / "
+                + formatMb(mi.totalMem / (1024 * 1024)), null);
+        if (statusLine.length() > 0) {
+            addRow("操作结果", "最近一次执行结果", statusLine, null);
         }
 
-        SettingRow check = addRow("pulse", "运行自检", "探针 / 存储 / 预置链 / 服务", "", new View.OnClickListener() {
+        SettingRow clean = addRow("清理 ITV 缓存", "删除本机 ITV 应用缓存临时文件", "立即清理", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                runSelfCheck();
+                cleanCaches();
             }
         });
-        check.requestFocus();
-
-        addRow("shield", "启动守护服务", "手动拉起看门狗", "", new View.OnClickListener() {
+        if (!initialFocusDone) {
+            initialFocusDone = true;
+            clean.requestFocus();
+        }
+        addRow("运行环境检查", "检查信号源服务、安装器与存储空间", "开始检查", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startService(new Intent(MainActivity.this, MaintainerService.class));
-                render();
-                osd.toast("守护服务已启动");
+                runCheck();
             }
         });
-
-        addRow("download", "导出日志", "探针 + 本应用日志 zip（目标 ≤3 秒）", "", new View.OnClickListener() {
+        addRow("导出运行日志", "脱敏设备快照 + 日志 zip，导出到共享目录", "导出", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 exportLogs();
             }
         });
-
-        addRow("回滚到 Recovery", "连续启动失败时的兜底通道（需系统权限）", "受限：需刷机解锁", new View.OnClickListener() {
+        addRow("重启进入 Recovery", "系统恢复模式（操作前需二次确认）", "重启", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                try {
-                    PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                    pm.reboot("recovery");
-                } catch (Throwable t) {
-                    osd.toast("系统拒绝重启到 Recovery：" + t.getClass().getSimpleName() + "（需系统签名）");
-                }
+                confirmRecovery();
             }
         });
-
-        String heal = ItvRuntime.get().prefs().getString(MaintainerService.KEY_LAST_HEAL, "");
-        if (!heal.isEmpty()) {
-            addRow("最近自愈记录", "", heal.replace('\n', ' '), null);
-        }
     }
 
-    private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        return addRow(null, title, subtitle, value, click);
-    }
-
-    private SettingRow addRow(String icon, String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, icon, title, subtitle);
-        row.fullWidth();
-        row.setValue(value);
-        if (click != null) {
-            row.setOnClickListener(click);
-        }
-        SettingRow.addSpaced(col, row, 10);
-        return row;
-    }
-
-    private void runSelfCheck() {
-        long t0 = System.nanoTime();
-        int ok = 0;
-        int total = 0;
-        total++;
-        if (ItvRuntime.get().probe() != null) {
-            ok++;
-        }
-        total++;
-        if (getFilesDir().canWrite()) {
-            ok++;
-        }
-        total++;
-        int chains = ItvRuntime.get().registry().chain(org.itv.capability.Capability.SILENT_INSTALL).size();
-        if (chains > 0) {
-            ok++;
-        }
-        total++;
-        int tier = org.itv.capability.TierCalculator.tier(ItvRuntime.get().probe());
-        if (tier >= 1 && tier <= 4) {
-            ok++;
-        }
-        long ms = (System.nanoTime() - t0) / 1000000L;
-        lastCheck = ok + "/" + total + " 通过（" + ms + "ms）";
-        osd.toast(lastCheck);
+    private void runCheck() {
+        final StringBuilder sb = new StringBuilder();
+        org.itv.capability.Result tv = ItvRuntime.get().invoke(Capability.INPUT_SOURCE, "list", null);
+        sb.append("信号源服务").append(tv.isOk() ? "正常" : "不可用（非电视输入设备）").append(" · ");
+        Object pi = getPackageManager().getPackageInstaller();
+        sb.append("应用安装器").append(pi != null ? "正常" : "缺失");
+        StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
+        long freeMb = sf.getAvailableBytes() / (1024 * 1024);
+        sb.append(" · 剩余空间").append(freeMb >= 200 ? "充足" : "偏少(" + freeMb + "MB)");
+        statusLine = sb.toString();
         render();
+    }
+
+    private void cleanCaches() {
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                long freed = 0;
+                File[] dirs = {getCacheDir(), getExternalCacheDir()};
+                for (File d : dirs) {
+                    freed += deleteTree(d);
+                }
+                final long out = freed;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        statusLine = "已释放 " + (out / 1024) + " KB 缓存";
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
+    private static long deleteTree(File f) {
+        if (f == null || !f.exists()) {
+            return 0;
+        }
+        long size = 0;
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File c : children) {
+                if (c.isDirectory()) {
+                    size += deleteTree(c);
+                } else {
+                    long len = c.length();
+                    if (c.delete()) {
+                        size += len;
+                    }
+                }
+            }
+        }
+        return size;
     }
 
     private void exportLogs() {
@@ -182,17 +169,48 @@ public final class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (r.error != null) {
-                            osd.toast("导出失败：" + r.error);
-                        } else {
-                            lastCheck = "已导出 " + r.file.getName() + "（" + r.durationMs + "ms）";
-                            osd.toast(lastCheck);
-                            render();
-                        }
+                        statusLine = r.error != null ? "导出失败：" + r.error
+                                : r.file.getAbsolutePath() + "（" + r.file.length() / 1024 + " KB）";
+                        osd.toast(r.error != null ? "日志导出失败" : "日志已导出到共享目录");
+                        render();
                     }
                 });
             }
         });
+    }
+
+    private void confirmRecovery() {
+        new AlertDialog.Builder(this)
+                .setTitle("重启到 Recovery？")
+                .setMessage("电视将立即重启并进入系统恢复模式。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("重启", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        try {
+                            ((PowerManager) getSystemService(Context.POWER_SERVICE)).reboot("recovery");
+                        } catch (Throwable t) {
+                            statusLine = "系统拒绝重启：未授予 REBOOT 权限";
+                            render();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, title, subtitle);
+        row.fullWidth();
+        row.setValue(value);
+        if (click != null) {
+            row.setOnClickListener(click);
+        }
+        SettingRow.addSpaced(col, row, 10);
+        return row;
+    }
+
+    private static String formatMb(long mb) {
+        return String.format(Locale.US, "%d MB", mb);
     }
 
     @Override

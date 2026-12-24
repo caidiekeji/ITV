@@ -65,6 +65,7 @@ SRC_LIST="$OUT/sources.txt"
   find "$ITV/Capability/src/org/itv/capability" -maxdepth 1 -name '*.java'
   echo "$ITV/Ota/src/org/itv/ota/OtaRules.java"
   echo "$ITV/Store/src/org/itv/store/StoreCrypto.java"
+  echo "$ITV/Store/src/org/itv/store/StorePolicy.java"
   echo "$ITV/ITVUi/src/org/itv/ui/SvgPathParser.java"
   find "$ROOT/tests/java" -name '*.java'
 } > "$SRC_LIST"
@@ -82,7 +83,9 @@ set +e
   org.itv.capability.CapabilityCoreTest \
   org.itv.ota.OtaRulesTest \
   org.itv.store.StoreCryptoTest \
-  org.itv.ui.SvgPathParserTest
+  org.itv.ui.SvgPathParserTest \
+  org.itv.store.StorePolicyTest \
+  org.itv.capability.AppVisibilityTest
 TEST_RC=$?
 set -e
 if [ "$TEST_RC" != "0" ]; then

@@ -38,6 +38,20 @@ public final class AudioPolicyApiProvider implements Provider {
             data.put("pcm_channels", Long.valueOf(probe.pcmChannels()));
             return Result.ok(id(), data);
         }
+        if ("get_volume".equals(action)) {
+            try {
+                AudioManager am = (AudioManager) ItvRuntime.get().context()
+                        .getSystemService(Context.AUDIO_SERVICE);
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                int pct = max > 0 ? Math.round(cur * 100.0f / max) : 0;
+                Map<String, Object> data = new LinkedHashMap<String, Object>();
+                data.put("percent", Long.valueOf(pct));
+                return Result.ok(id(), data);
+            } catch (Throwable t) {
+                return Result.error(id(), t.getClass().getSimpleName());
+            }
+        }
         if ("set_volume".equals(action)) {
             Object v = args == null ? null : args.get("percent");
             if (!(v instanceof Number)) {

@@ -48,8 +48,7 @@ final class AppRepository {
 
     /** Curated order for the recommended shelf and the cold-start fallback of 常用应用. */
     static final String[] CURATED = {
-            "org.itv.ota", "org.itv.store", "org.itv.settings",
-            "org.itv.maintainer", "org.itv.diag", "org.itv.setup"
+            "org.itv.store"
     };
 
     /** Foreground time below this per bucket is treated as boot noise, not usage. */
@@ -61,8 +60,9 @@ final class AppRepository {
     static List<Entry> load(Context ctx) {
         PackageManager pm = ctx.getPackageManager();
         Map<String, Entry> byKey = new LinkedHashMap<String, Entry>();
-        collect(ctx, pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), byKey);
+        // Query Leanback first so TV-optimised entry activities win when a package has both.
         collect(ctx, pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), byKey);
+        collect(ctx, pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), byKey);
         List<Entry> out = new ArrayList<Entry>(byKey.values());
         Collections.sort(out, new Comparator<Entry>() {
             @Override
@@ -84,8 +84,8 @@ final class AppRepository {
             if (ri.activityInfo == null || ctx.getPackageName().equals(ri.activityInfo.packageName)) {
                 continue;
             }
-            String key = ri.activityInfo.packageName + "/" + ri.activityInfo.name;
-            if (out.containsKey(key)) {
+            String key = ri.activityInfo.packageName;
+            if (out.containsKey(key) || !org.itv.capability.AppVisibility.isVisibleApp(key)) {
                 continue;
             }
             CharSequence label = ri.loadLabel(pm);

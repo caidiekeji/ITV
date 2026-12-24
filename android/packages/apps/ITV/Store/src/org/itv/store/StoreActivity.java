@@ -49,6 +49,7 @@ public final class StoreActivity extends Activity {
     private StoreCatalog.Catalog catalog;
     private List<StoreCatalog.App> visible;
     private boolean busy;
+    private StoreCatalog.App detailApp;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -134,6 +135,7 @@ public final class StoreActivity extends Activity {
     }
 
     private void showHome() {
+        detailApp = null;
         Context0 c = new Context0(this);
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
@@ -254,6 +256,7 @@ public final class StoreActivity extends Activity {
         RowList row = new RowList(this, title);
         for (final StoreCatalog.App a : apps) {
             CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), null, a.pkg);
+            p.setTag("store-card-" + a.id);
             p.setClickable(true);
             p.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -281,6 +284,7 @@ public final class StoreActivity extends Activity {
     }
 
     private void showDetail(final StoreCatalog.App a) {
+        detailApp = a;
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
         LinearLayout col = SettingRow.container(this);
@@ -292,7 +296,8 @@ public final class StoreActivity extends Activity {
 
         col.addView(Itv.text(this, a.name, Itv.SP_TITLE, Itv.COLOR_TEXT, true));
         int installed = StoreCatalog.installedVersion(this, a.pkg);
-        String status = installed < 0 ? "未安装" : (installed >= a.versionCode ? "已安装 v" + installed : "可更新（已装 v" + installed + "）");
+        boolean upToDate = installed >= a.versionCode && installed > 0;
+        String status = installed < 0 ? "未安装" : (upToDate ? "已安装 v" + installed : "可更新（已装 v" + installed + "）");
         SettingRow.addSpaced(col, Itv.text(this, a.pkg + " · v" + a.versionName + " · " + status,
                 Itv.SP_BODY, Itv.COLOR_TEXT2, false), 14);
 
@@ -302,20 +307,26 @@ public final class StoreActivity extends Activity {
         SettingRow.addSpaced(col, info("支持 ABI", a.abis.isEmpty() ? "通用" : a.abis.toString()), 8);
         SettingRow.addSpaced(col, info("SHA-256", a.sha256.substring(0, 16) + "…"), 8);
 
-        final SettingRow install = new SettingRow(this, "安装", "下载后校验 SHA-256 与 APK 证书");
+        final SettingRow install = new SettingRow(this, upToDate ? "打开" : "安装",
+                upToDate ? "启动已安装应用" : "下载后校验 SHA-256、包名与 APK 签名证书");
         install.fullWidth();
-        install.setValue(installed >= a.versionCode ? "已安装" : "按 OK 安装");
+        install.setTag(upToDate ? "btn-store-open" : "btn-store-install");
+        install.setValue(upToDate ? "按 OK 打开" : "按 OK 安装");
         install.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                installApp(a, install);
+                if (StoreCatalog.installedVersion(StoreActivity.this, a.pkg) >= a.versionCode
+                        && StoreCatalog.installedVersion(StoreActivity.this, a.pkg) > 0) {
+                    openInstalled(a.pkg);
+                } else {
+                    installApp(a, install);
+                }
             }
         });
         SettingRow.addSpaced(col, install, 14);
 
         SettingRow back = new SettingRow(this, "返回列表", "");
         back.fullWidth();
-        back.setValue("");
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -326,6 +337,24 @@ public final class StoreActivity extends Activity {
 
         state.showReady(sv);
         install.requestFocus();
+    }
+
+    private void openInstalled(String pkg) {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+            if (i == null) {
+                i = pm.getLaunchIntentForPackage(pkg);
+            }
+            if (i == null) {
+                osd.toast("未找到该应用的启动入口");
+                return;
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            osd.toast("启动失败：" + t.getClass().getSimpleName());
+        }
     }
 
     private SettingRow info(String title, String value) {
@@ -341,63 +370,142 @@ public final class StoreActivity extends Activity {
             osd.toast("正在处理上一个安装任务");
             return;
         }
-        if (StoreCatalog.installedVersion(this, a.pkg) >= a.versionCode) {
-            osd.toast("已安装相同或更高版本");
-            return;
-        }
         busy = true;
         row.setValue("下载中…");
         final File target = new File(new File(getFilesDir(), "store_dl"), a.pkg + "-" + a.versionCode + ".apk");
+        // Entire chain (download -> verify -> PackageInstaller session -> wait result) runs OFF the UI thread.
         io.execute(new Runnable() {
             @Override
             public void run() {
-                String error = null;
+                String err = null;
+                String statusText = null;
+                Result installResult = null;
                 try {
-                    StoreCrypto.download(a.url, catalog.cdnHosts, catalog.tlsPinSha256, target);
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            row.setValue("校验中…");
-                        }
-                    });
+                    StoreCrypto.download(a.url, catalog.cdnHosts, catalog.tlsPinSha256, target, a.size);
+                    postRowValue(a, "校验中…");
+                    if (target.length() != a.size) {
+                        target.delete();
+                        throw new SecurityException("下载大小与目录不一致，已删除安装包");
+                    }
                     String actual = StoreCrypto.sha256File(target);
                     if (!a.sha256.equalsIgnoreCase(actual)) {
                         target.delete();
                         throw new SecurityException("SHA-256 校验失败，已删除下载包");
                     }
-                    String signer = apkSignerSha256(target);
-                    if (a.signerSha256 != null && !a.signerSha256.isEmpty()
-                            && !a.signerSha256.replace(":", "").equalsIgnoreCase(signer)) {
+                    android.content.pm.PackageInfo pi = getPackageManager().getPackageArchiveInfo(
+                            target.getAbsolutePath(), android.content.pm.PackageManager.GET_SIGNATURES);
+                    if (pi == null || !a.pkg.equals(pi.packageName)) {
                         target.delete();
-                        throw new SecurityException("APK 证书校验失败，已删除下载包");
+                        throw new SecurityException("APK 包名与商店条目不符，已拒绝安装");
+                    }
+                    String signer = apkSignerSha256(target);
+                    if (!StorePolicy.isHex64(a.signerSha256) || signer.length() == 0
+                            || !a.signerSha256.equalsIgnoreCase(signer)) {
+                        target.delete();
+                        throw new SecurityException("APK 签名证书与目录不匹配，已删除下载包");
+                    }
+                    postRowValue(a, "正在安装…");
+                    Map<String, Object> args = new java.util.LinkedHashMap<String, Object>();
+                    args.put("path", target.getAbsolutePath());
+                    installResult = ItvRuntime.get().invoke(Capability.SILENT_INSTALL, "install", args);
+                    if (!installResult.isOk()) {
+                        err = installResult.message;
                     }
                 } catch (Throwable t) {
-                    error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
                 }
-                final String err = error;
-                ui.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        busy = false;
-                        if (err != null) {
-                            row.setValue("安装失败");
-                            osd.toast(err);
-                            return;
-                        }
-                        Map<String, Object> args = new java.util.LinkedHashMap<String, Object>();
-                        args.put("path", target.getAbsolutePath());
-                        Result r = ItvRuntime.get().invoke(Capability.SILENT_INSTALL, "install", args);
-                        if (r.isOk()) {
-                            row.setValue("已提交安装");
-                            osd.toast("安装成功" + (r.data.get("sessionId") != null ? "（请在系统弹窗确认）" : ""));
-                        } else {
-                            row.setValue("安装失败");
-                            osd.toast(r.message);
-                        }
+                final String finalErr = err;
+                final Result r = installResult;
+                if (finalErr == null && r != null) {
+                    if (Boolean.TRUE.equals(r.data.get("installed"))) {
+                        target.delete();
+                        ui.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                busy = false;
+                                osd.toast("安装成功");
+                                if (detailApp == a) {
+                                    showDetail(a);
+                                }
+                            }
+                        });
+                    } else if (Boolean.TRUE.equals(r.data.get("pendingUserAction"))) {
+                        pollUntilInstalled(a, target, 60);
+                    } else {
+                        target.delete();
+                        postBusyDone(a, "安装结果未确认：" + r.message);
                     }
-                });
+                } else {
+                    postBusyDone(a, finalErr == null ? "安装失败" : finalErr);
+                }
             }
         });
+    }
+
+    private void pollUntilInstalled(final StoreCatalog.App a, final File target, final int secondsLeft) {
+        if (secondsLeft <= 0) {
+            target.delete();
+            postBusyDone(a, "确认超时，未完成安装");
+            return;
+        }
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (StoreCatalog.installedVersion(StoreActivity.this, a.pkg) >= a.versionCode
+                        && StoreCatalog.installedVersion(StoreActivity.this, a.pkg) > 0) {
+                    target.delete();
+                    busy = false;
+                    osd.toast("安装成功");
+                    if (detailApp == a) {
+                        showDetail(a);
+                    }
+                } else {
+                    pollUntilInstalled(a, target, secondsLeft - 2);
+                }
+            }
+        }, 2000);
+    }
+
+    private void postRowValue(final StoreCatalog.App a, final String value) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (detailApp == a) {
+                    renderInstallValue(value);
+                }
+            }
+        });
+    }
+
+    private void renderInstallValue(String value) {
+        android.view.View v = state.findViewWithTag("btn-store-install");
+        if (v instanceof SettingRow) {
+            ((SettingRow) v).setValue(value);
+        }
+    }
+
+    private void postBusyDone(final StoreCatalog.App a, final String message) {
+        targetFileDeleteQuietly();
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                busy = false;
+                if (detailApp == a) {
+                    renderInstallValue("安装失败");
+                }
+                osd.toast(message);
+            }
+        });
+    }
+
+    private void targetFileDeleteQuietly() {
+        File dir = new File(getFilesDir(), "store_dl");
+        File[] fs = dir.listFiles();
+        if (fs != null) {
+            for (File f : fs) {
+                f.delete();
+            }
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -421,7 +529,7 @@ public final class StoreActivity extends Activity {
                 public void run() {
                     String msg;
                     try {
-                        byte[] zipBytes = StoreCatalog.readAll(getContentResolver().openInputStream(uri));
+                        byte[] zipBytes = readZipBounded(getContentResolver().openInputStream(uri), StorePolicy.MAX_CATALOG_BYTES);
                         byte[] cat = null;
                         byte[] sig = null;
                         java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
@@ -433,9 +541,9 @@ public final class StoreActivity extends Activity {
                                 continue;
                             }
                             if (n.equals("catalog.json") || n.endsWith("/catalog.json")) {
-                                cat = StoreCatalog.readAll(zis);
+                                cat = readZipBounded(zis, StorePolicy.MAX_CATALOG_BYTES, false);
                             } else if (n.equals("catalog.sig") || n.endsWith("/catalog.sig")) {
-                                sig = StoreCatalog.readAll(zis);
+                                sig = readZipBounded(zis, 65536, false);
                             }
                         }
                         zis.close();
@@ -466,6 +574,55 @@ public final class StoreActivity extends Activity {
                 }
             });
         }
+    }
+
+    private static byte[] readZipBounded(java.io.InputStream in, int maxBytes) throws Exception {
+        return readZipBounded(in, maxBytes, true);
+    }
+
+    private static byte[] readZipBounded(java.io.InputStream in, int maxBytes, boolean closeIn) throws Exception {
+        if (in == null) {
+            throw new java.io.IOException("input stream null");
+        }
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        int total = 0;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > maxBytes) {
+                    throw new java.io.IOException("导入文件超过大小上限");
+                }
+                bos.write(buf, 0, n);
+            }
+        } finally {
+            if (closeIn) {
+                try { in.close(); } catch (Exception ignored) { }
+            }
+        }
+        return bos.toByteArray();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (busy) {
+            osd.toast("正在安装，请稍候");
+            return;
+        }
+        if (detailApp != null) {
+            showHome();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (org.itv.ui.ItvKeys.handleMappedKey(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

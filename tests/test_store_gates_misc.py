@@ -39,7 +39,13 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(catalog["apps"]), 24)
         self.assertEqual(len({a["id"] for a in catalog["apps"]}), 24)
         for a in catalog["apps"]:
-            self.assertFalse(a["verified"], "seed must stay unverified until itv_store_verify runs: " + a["id"])
+            if a["verified"]:
+                self.assertEqual(len(a["sha256"]), 64)
+                self.assertEqual(len(a["signer_sha256"]), 64)
+                self.assertGreater(a["size"], 0)
+                self.assertTrue(a["url"].startswith("https://"))
+            else:
+                self.assertEqual(a["size"], 0)
             self.assertIsInstance(a["min_sdk"], int)
             self.assertTrue(a["official_page"].startswith("https://") or a["official_page"] == "in-repo")
         self.assertEqual(catalog["schema"], 1)
@@ -317,7 +323,7 @@ class MiscToolsTest(unittest.TestCase):
         m = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         self.assertFalse(m["aosp_image"]["built"])
         self.assertFalse(m["device_test"]["tested"])
-        self.assertEqual(m["store"]["verified_apps"], 0)
+        self.assertEqual(m["store"]["verified_apps"], 2)
         self.assertTrue((out / "itv-9.9.9-apps.zip").is_file())
         self.assertTrue((out / "itv-9.9.9-ota.zip").is_file())
         self.assertTrue((out / "SHA256SUMS.txt").is_file())

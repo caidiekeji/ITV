@@ -3,16 +3,18 @@
   "name": "Kodi",
   "package": "org.xbmc.kodi",
   "category": "media",
-  "version_name": "",
-  "version_code": 0,
-  "min_sdk": 14,
-  "abis": [],
+  "version_name": "21.3",
+  "version_code": 2103000,
+  "min_sdk": 21,
+  "abis": [
+    "x86"
+  ],
   "required_features": [],
-  "size": 0,
-  "sha256": "",
-  "url": "",
-  "signer_sha256": "",
+  "size": 69837353,
+  "sha256": "cf53a43522743f937ec0644991c625da0796d5705fb2081bd005430927fe7755",
+  "url": "https://mirror.karneval.cz/pub/xbmc/releases/android/x86/kodi-21.3-Omega-x86.apk",
+  "signer_sha256": "f517b44b5db5e62a6c1ec55ba47526db7de0d61f6ba26a7987520e293499b8d5",
   "official_page": "https://kodi.tv/download/android/",
-  "verified": false,
-  "note": "pending verification: run itv_store_verify.py with the official APK"
+  "verified": true,
+  "note": "verified from official distribution"
 }

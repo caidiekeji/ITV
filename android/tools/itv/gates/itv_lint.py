@@ -88,7 +88,7 @@ def lint(root=ANDROID.parent):
 
         # HOME intent-filter: only the two launchers, one per suite
         has_home = False
-        for block in re.findall(r"<intent-filter>(.*?)</intent-filter>", text, re.S):
+        for block in re.findall(r"<intent-filter[^>]*>(.*?)</intent-filter>", text, re.S):
             if "android.intent.category.HOME" in block:
                 has_home = True
         if has_home:
@@ -98,6 +98,11 @@ def lint(root=ANDROID.parent):
                 home_by_suite["legacy" if legacy else "main"].append(app_id)
         if app_id == "ITVLauncher" and not has_home:
             err("E_HOME_COUNT", rel, "ITVLauncher must declare HOME")
+        # OTA / Diag / Maintainer / Setup are engineering modules: preinstalled != desktop icon
+        if app_id in ("ITVOta", "ITVDiag", "ITVMaintainer", "ITVSetup"):
+            if ("android.intent.category.LAUNCHER" in text
+                    or "android.intent.category.LEANBACK_LAUNCHER" in text):
+                err("E_INTERNAL_LAUNCHER", rel, "engineering module must not expose a launcher icon")
 
         # java sources of the module (+ shared modules compiled into it)
         src_dirs = [module / "src"]

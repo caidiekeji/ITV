@@ -6,6 +6,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 /**
@@ -79,6 +80,32 @@ public final class CardPoster extends FrameLayout {
                 setBackground(Itv.posterArt(getContext(), RADIUS_DP, palette, hasFocus));
             }
         });
+    }
+
+    /** Consumer app poster: ITV glyph palette for known apps, real app icon tile otherwise. */
+    public static CardPoster forApp(Context c, String label, String pkg, android.graphics.drawable.Drawable icon) {
+        String glyph = Itv.glyphFor(pkg);
+        CardPoster p = glyph != null
+                ? new CardPoster(c, label, null, glyph, pkg)
+                : new CardPoster(c, label, null, (String) null, pkg);
+        if (glyph == null && icon != null) {
+            p.setTopIcon(icon);
+        }
+        return p;
+    }
+
+    private void setTopIcon(android.graphics.drawable.Drawable icon) {
+        if (getChildCount() > 0) {
+            removeViewAt(0);
+        }
+        ImageView iv = new ImageView(getContext());
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setImageDrawable(icon);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(Itv.dp(getContext(), 56), Itv.dp(getContext(), 56));
+        glp.gravity = Gravity.TOP | Gravity.LEFT;
+        glp.leftMargin = Itv.dp(getContext(), 20);
+        glp.topMargin = Itv.dp(getContext(), 24);
+        addView(iv, 0, glp);
     }
 
     public void setTitle(String s) {
