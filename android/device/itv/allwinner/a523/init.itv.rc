@@ -1,0 +1,10 @@
+# ITV init additions — a523. SoC differences live ONLY here and in vendor_hooks.quirks (PRD FR-01).
+on early-init
+    setprop ro.itv.soc a523
+    setprop ro.itv.vendor Allwinner
+    setprop ro.itv.channels A,B,C,D,E
+on post-fs-data
+    mkdir /data/itv 0770 system system
+on property:sys.boot_completed=1
+    setprop persist.itv.boot_completed 1
+# quirks: none

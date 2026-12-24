@@ -1,0 +1,91 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_SDK_ROOT: ${{ github.workspace }}/.sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build-tools 34.0.0 + platform android-28
+        run: |
+          set -euo pipefail
+          python3 --version
+          mkdir -p "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms"
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/bt.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
+          rm -rf /tmp/bt && mkdir -p /tmp/bt && unzip -q /tmp/bt.zip -d /tmp/bt
+          BT="$(dirname "$(find /tmp/bt -name aapt2 | head -1)")"
+          test -x "$BT/aapt2"
+          mv "$BT" "$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          chmod +x "$ANDROID_SDK_ROOT/build-tools/34.0.0/"*
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/pf.zip https://dl.google.com/android/repository/platform-28_r06.zip
+          rm -rf /tmp/pf && mkdir -p /tmp/pf && unzip -q /tmp/pf.zip -d /tmp/pf
+          PF="$(dirname "$(find /tmp/pf -name android.jar | head -1)")"
+          test -f "$PF/android.jar"
+          mv "$PF" "$ANDROID_SDK_ROOT/platforms/android-28"
+          ls "$ANDROID_SDK_ROOT/build-tools/34.0.0" | head
+
+      - name: Decode test-only signing keys
+        run: bash scripts/load_keys.sh
+
+      - name: Build 11 APKs (aapt2 -> javac -> d8 -> zipalign -> apksigner)
+        run: |
+          set -euo pipefail
+          python3 android/build/gen_icons.py
+          python3 android/build/build_android.py
+
+      - name: Python host-tool tests (synthetic fixtures)
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Java host tests + JaCoCo coverage (threshold 70%)
+        run: bash scripts/run_java_tests.sh
+
+      - name: Gates — lint / SoC purity / sizegate
+        run: |
+          set -euo pipefail
+          python3 android/tools/itv/gates/itv_lint.py -o out/lint.json
+          python3 android/tools/itv/gates/itv_soc_purity.py -o out/purity.json
+          python3 android/tools/itv/sizegate/itv_sizegate.py --tier T1 -o out/sizegate.json
+
+      - name: Packaging — release bundle + signed OTA + SHA256SUMS
+        run: python3 android/tools/itv/packaging/itv_packaging.py --patch-date 2026-12-01
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: itv-5.0.0
+          path: |
+            out/apk
+            out/release
+            out/java-tests/coverage.md
+            out/lint.json
+            out/purity.json
+            out/sizegate.json
+
+      - name: Release (tag push only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/release/5.0.0/* \
+            --title "ITV OS $GITHUB_REF_NAME" \
+            --notes-file out/release/5.0.0/RELEASE_NOTES.md

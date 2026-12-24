@@ -1,0 +1,17 @@
+{
+  "soc": "hi3798mv300",
+  "vendor": "HiSilicon",
+  "match": {
+    "hardware": [
+      "hi3798"
+    ]
+  },
+  "keylayout": "Vendor_0001_Product_0001.kl",
+  "quirks": [
+    "no_tif",
+    "no_avb",
+    "legacy_tv_input"
+  ],
+  "paths": {},
+  "note": "参考默认值；真机以 android/tools/itv/probe/itv_probe.py 输出为准"
+}

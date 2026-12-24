@@ -1,0 +1,366 @@
+{
+  "socs": [
+    {
+      "vendor": "Amlogic",
+      "soc": "s905x4",
+      "api": 30,
+      "tier": "T1",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s905x4"
+    },
+    {
+      "vendor": "Amlogic",
+      "soc": "s905x3",
+      "api": 28,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s905x3"
+    },
+    {
+      "vendor": "Amlogic",
+      "soc": "s905x2",
+      "api": 28,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s905x2"
+    },
+    {
+      "vendor": "Amlogic",
+      "soc": "s905x",
+      "api": 23,
+      "tier": "T3",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s905x"
+    },
+    {
+      "vendor": "Amlogic",
+      "soc": "s905",
+      "api": 21,
+      "tier": "T4",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s905"
+    },
+    {
+      "vendor": "Amlogic",
+      "soc": "s805",
+      "api": 19,
+      "tier": "T4",
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/amlogic/s805"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3568",
+      "api": 30,
+      "tier": "T1",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3568"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3566",
+      "api": 30,
+      "tier": "T1",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3566"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3528",
+      "api": 33,
+      "tier": "T1",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3528"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3326",
+      "api": 28,
+      "tier": "T3",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3326"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3399",
+      "api": 28,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3399"
+    },
+    {
+      "vendor": "Rockchip",
+      "soc": "rk3368",
+      "api": 23,
+      "tier": "T3",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/rockchip/rk3368"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "h616",
+      "api": 30,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/h616"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "h618",
+      "api": 30,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/h618"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "h6",
+      "api": 28,
+      "tier": "T2",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/h6"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "h313",
+      "api": 30,
+      "tier": "T3",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/h313"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "h3",
+      "api": 19,
+      "tier": "T4",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/h3"
+    },
+    {
+      "vendor": "Allwinner",
+      "soc": "a523",
+      "api": 33,
+      "tier": "T1",
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "dir": "device/itv/allwinner/a523"
+    },
+    {
+      "vendor": "HiSilicon",
+      "soc": "hi3798mv300",
+      "api": 23,
+      "tier": "T3",
+      "channels": [
+        "B",
+        "E"
+      ],
+      "dir": "device/itv/hisilicon/hi3798mv300"
+    },
+    {
+      "vendor": "HiSilicon",
+      "soc": "hi3798mv200",
+      "api": 21,
+      "tier": "T4",
+      "channels": [
+        "B",
+        "E"
+      ],
+      "dir": "device/itv/hisilicon/hi3798mv200"
+    },
+    {
+      "vendor": "HiSilicon",
+      "soc": "hi3798mv100",
+      "api": 19,
+      "tier": "T4",
+      "channels": [
+        "B",
+        "E"
+      ],
+      "dir": "device/itv/hisilicon/hi3798mv100"
+    }
+  ],
+  "channels": {
+    "Amlogic": {
+      "channels": [
+        "A",
+        "B",
+        "D",
+        "E"
+      ],
+      "source_build": true,
+      "vendor_overlay": false,
+      "bsp": "vendor BSP (USB Burning Tool / amlogic update.zip)",
+      "socs": [
+        "s905x4",
+        "s905x3",
+        "s905x2",
+        "s905x",
+        "s905",
+        "s805"
+      ]
+    },
+    "Rockchip": {
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "source_build": true,
+      "vendor_overlay": true,
+      "bsp": "Rockchip SDK (RKDevTool / update.img)",
+      "socs": [
+        "rk3568",
+        "rk3566",
+        "rk3528",
+        "rk3326",
+        "rk3399",
+        "rk3368"
+      ]
+    },
+    "Allwinner": {
+      "channels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "source_build": true,
+      "vendor_overlay": true,
+      "bsp": "Allwinner BSP (PhoenixSuit / sys_config.fex)",
+      "socs": [
+        "h616",
+        "h618",
+        "h6",
+        "h313",
+        "h3",
+        "a523"
+      ]
+    },
+    "HiSilicon": {
+      "channels": [
+        "B",
+        "E"
+      ],
+      "source_build": false,
+      "vendor_overlay": false,
+      "bsp": "原厂固件提取（仅通道 B/E；BSP 不公开）",
+      "socs": [
+        "hi3798mv300",
+        "hi3798mv200",
+        "hi3798mv100"
+      ]
+    },
+    "unknown": {
+      "channels": [
+        "E"
+      ],
+      "source_build": false,
+      "vendor_overlay": false,
+      "bsp": "unknown SoC -> application overlay only"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "Amlogic": {
+    "match": {"vendor": "Amlogic", "hardware": ["amlogic", "meson", "g12", "gxbb", "gxl", "sm1", "sc2", "s905", "s805"]},
+    "keylayout": "amlogic_remote.kl",
+    "remote_cfg": "/vendor/etc/remote.cfg",
+    "quirks": ["delay_bt_init"],
+    "paths": {
+      "display_mode": "/sys/class/display/mode",
+      "display_mode_format": "{mode}hz",
+      "audio_card": "/sys/class/audio"
+    }
+  },
+  "Rockchip": {
+    "match": {"vendor": "Rockchip", "hardware": ["rockchip", "rk30", "rk33", "rk35"]},
+    "keylayout": "rockchip_remote.kl",
+    "remote_cfg": "",
+    "quirks": [],
+    "paths": {
+      "drm_modes": "/sys/class/drm/card0-HDMI-A-1/modes"
+    }
+  },
+  "Allwinner": {
+    "match": {"vendor": "Allwinner", "hardware": ["allwinner", "sun4i", "sun8i", "sun50i", "sun9i"]},
+    "keylayout": "aw_remote.kl",
+    "remote_cfg": "",
+    "quirks": [],
+    "paths": {
+      "drm_modes": "/sys/class/drm/card0-HDMI-A-1/modes"
+    }
+  },
+  "HiSilicon": {
+    "match": {"vendor": "HiSilicon", "hardware": ["hi3798", "hisi", "hi3751"]},
+    "keylayout": "hisi_remote.kl",
+    "remote_cfg": "",
+    "quirks": ["no_tif", "no_avb"],
+    "paths": {}
+  }
+}

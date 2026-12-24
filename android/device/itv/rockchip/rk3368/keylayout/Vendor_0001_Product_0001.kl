@@ -1,0 +1,18 @@
+# Generic ITV remote keylayout for rk3368 (Linux keycode -> Android action only).
+# IR raw codes belong to the vendor remote cfg; unknown devices fall back to Generic.kl.
+key 102 MOVE_HOME
+key 158 BACK
+key 139 MENU
+key 116 POWER WAKE
+key 103 DPAD_CENTER
+key 108 DPAD_DOWN
+key 105 DPAD_LEFT
+key 106 DPAD_RIGHT
+key 19 DPAD_UP
+key 163 MEDIA_NEXT
+key 165 MEDIA_PREVIOUS
+key 164 MEDIA_PLAY_PAUSE
+key 113 VOLUME_MUTE
+key 114 VOLUME_DOWN
+key 115 VOLUME_UP
+key 217 SEARCH

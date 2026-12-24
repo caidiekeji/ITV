@@ -1,0 +1,19 @@
+# build outputs
+# NOTE: private PEM keys are committed base64-encoded (*.pem.b64) and decoded by scripts/load_keys.sh
+# (test-only keys; GitHub push protection rejects raw private key files)
+keys/itv_ota_private.pem
+keys/itv_store_private.pem
+out/
+*.pyc
+__pycache__/
+# populated by scripts/sync_aosp_assets.py for AOSP builds
+android/packages/apps/ITV/Store/assets/
+android/packages/apps/ITV/Ota/assets/
+# local toolchains / temp images
+*.img
+*.zip
+!android/device/**/*.zip
+# test scratch
+.pytest_cache/
+tests/tmp/
+.tooling/

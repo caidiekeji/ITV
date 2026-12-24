@@ -1,0 +1,195 @@
+// ITV OS application suite — AOSP Soong definitions (for lane D source builds).
+//
+// NOT compiled in this repository's CI: it requires a full AOSP tree (AOSP 9/11/13) plus the
+// vendor BSP. The application layer itself is built and verified on every commit with
+// android/build/build_android.py (no Gradle, no AndroidX, see docs/build.md).
+//
+// Notes
+//  * platform_apis + certificate "platform": apps are priv-app with platform signature in source
+//    builds, as required by PRD FR-02 / §7 (silent install, RecoverySystem, PowerManager.reboot).
+//  * overrides: stock launcher/provision packages are replaced so only one HOME exists.
+//  * shared code (ITVUi/Capability/LegacyCommon) is compiled into every app, mirroring the
+//    host build; no static library is shipped separately.
+//  * Store/Ota public keys and the store catalog live in module assets. Run
+//    `python3 scripts/sync_aosp_assets.py` before an AOSP build to populate them.
+
+package {
+    default_applicable_licenses: ["ITV_license"],
+}
+
+license {
+    name: "ITV_license",
+    visibility: [":__subpackages__"],
+    license_kinds: ["SPDX-license-identifier-Apache-2.0"],
+    license_text: ["LICENSE"],
+}
+
+java_defaults {
+    name: "itv_suite_defaults",
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    optimize: {
+        enabled: false,
+    },
+    aaptflags: ["--auto-add-overlay"],
+}
+
+android_app {
+    name: "ITVLauncher",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Launcher/AndroidManifest.xml",
+    srcs: [
+        "Launcher/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Launcher/res"],
+    assets: ["Capability/assets"],
+    required: ["ITVSettings"],
+    overrides: ["Launcher2", "Launcher3", "Launcher3QuickStep", "TvLauncher"],
+}
+
+android_app {
+    name: "ITVSettings",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Settings/AndroidManifest.xml",
+    srcs: [
+        "Settings/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Settings/res"],
+    assets: ["Capability/assets"],
+    overrides: ["Settings"],
+}
+
+android_app {
+    name: "ITVStore",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Store/AndroidManifest.xml",
+    srcs: [
+        "Store/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Store/res"],
+    assets: [
+        "Capability/assets",
+        "Store/assets",
+    ],
+}
+
+android_app {
+    name: "ITVMaintainer",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Maintainer/AndroidManifest.xml",
+    srcs: [
+        "Maintainer/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Maintainer/res"],
+    assets: ["Capability/assets"],
+}
+
+android_app {
+    name: "ITVOta",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Ota/AndroidManifest.xml",
+    srcs: [
+        "Ota/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Ota/res"],
+    assets: [
+        "Capability/assets",
+        "Ota/assets",
+    ],
+}
+
+android_app {
+    name: "ITVDiag",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Diag/AndroidManifest.xml",
+    srcs: [
+        "Diag/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Diag/res"],
+    assets: ["Capability/assets"],
+}
+
+android_app {
+    name: "ITVSetup",
+    defaults: ["itv_suite_defaults"],
+    manifest: "Setup/AndroidManifest.xml",
+    srcs: [
+        "Setup/src/**/*.java",
+        "Capability/src/**/*.java",
+        "ITVUi/src/**/*.java",
+    ],
+    resource_dirs: ["Setup/res"],
+    assets: ["Capability/assets"],
+    overrides: ["Provision"],
+}
+
+// ---- Legacy Kit (minSdk 14, Android 4.0+ lane E overlays; no platform APIs) ----
+
+java_defaults {
+    name: "itv_legacy_defaults",
+    min_sdk_version: "14",
+    target_sdk_version: "28",
+    certificate: "platform",
+    optimize: {
+        enabled: false,
+    },
+}
+
+android_app {
+    name: "ITVLauncher4",
+    defaults: ["itv_legacy_defaults"],
+    manifest: "LegacyKit/launcher4/AndroidManifest.xml",
+    srcs: [
+        "LegacyKit/launcher4/src/**/*.java",
+        "LegacyCommon/src/**/*.java",
+    ],
+    resource_dirs: ["LegacyKit/launcher4/res"],
+}
+
+android_app {
+    name: "ITVStoreLegacy",
+    defaults: ["itv_legacy_defaults"],
+    manifest: "LegacyKit/store/AndroidManifest.xml",
+    srcs: [
+        "LegacyKit/store/src/**/*.java",
+        "LegacyCommon/src/**/*.java",
+    ],
+    resource_dirs: ["LegacyKit/store/res"],
+    assets: ["Store/assets"],
+}
+
+android_app {
+    name: "ITVMaintainerLegacy",
+    defaults: ["itv_legacy_defaults"],
+    manifest: "LegacyKit/maintainer/AndroidManifest.xml",
+    srcs: [
+        "LegacyKit/maintainer/src/**/*.java",
+        "LegacyCommon/src/**/*.java",
+    ],
+    resource_dirs: ["LegacyKit/maintainer/res"],
+}
+
+android_app {
+    name: "ITVDiagLegacy",
+    defaults: ["itv_legacy_defaults"],
+    manifest: "LegacyKit/diag/AndroidManifest.xml",
+    srcs: [
+        "LegacyKit/diag/src/**/*.java",
+        "LegacyCommon/src/**/*.java",
+    ],
+    resource_dirs: ["LegacyKit/diag/res"],
+}

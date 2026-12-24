@@ -1,0 +1,444 @@
+package org.itv.store;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.itv.capability.Capability;
+import org.itv.capability.Json;
+import org.itv.capability.Probe;
+import org.itv.capability.Result;
+import org.itv.capability.android.ItvRuntime;
+import org.itv.ui.CardPoster;
+import org.itv.ui.Itv;
+import org.itv.ui.Osd;
+import org.itv.ui.RowList;
+import org.itv.ui.SettingRow;
+import org.itv.ui.StateView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * ITV Store (FR-15 / §7): ad-free, account-free, signed static catalog, pinned HTTPS,
+ * SHA-256 + APK signer certificate check before install. Incompatible entries never show.
+ */
+public final class StoreActivity extends Activity {
+    private static final int REQ_IMPORT = 41;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private StateView state;
+    private FrameLayout root;
+    private Osd osd;
+    private StoreCatalog.Catalog catalog;
+    private List<StoreCatalog.App> visible;
+    private boolean busy;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ItvRuntime.init(this);
+        Itv.setupWindow(this);
+        ItvRuntime.get().attach(this);
+        root = new FrameLayout(this);
+        state = new StateView(this);
+        root.addView(state, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        Itv.applyOverscan(this, root);
+        osd = Osd.attach(this);
+        loadCatalog();
+    }
+
+    private void loadCatalog() {
+        state.showLoading("正在校验商店目录");
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final StoreCatalog.Catalog[] holder = new StoreCatalog.Catalog[1];
+                    final String err = loadVerified(holder);
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (err != null) {
+                                state.showError(err, "重试", new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        loadCatalog();
+                                    }
+                                });
+                            } else {
+                                catalog = holder[0];
+                                visible = StoreCatalog.visible(catalog, StoreCatalog.probeOrMinimal(StoreActivity.this), StoreActivity.this);
+                                showHome();
+                            }
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            state.showError("商店目录加载失败：" + t.getMessage(), "重试", new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    loadCatalog();
+                                }
+                            });
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    /** Returns null on success (holder[0] set), otherwise an error message. */
+    private String loadVerified(StoreCatalog.Catalog[] holder) throws Exception {
+        String pem = new String(StoreCatalog.readAsset(this, "store_public.pem"), "UTF-8");
+        File imp = new File(getFilesDir(), "catalog_import.json");
+        File impSig = new File(getFilesDir(), "catalog_import.sig");
+        if (imp.isFile() && impSig.isFile()) {
+            byte[] data = StoreCatalog.readAll(new java.io.FileInputStream(imp));
+            byte[] sig = StoreCatalog.readAll(new java.io.FileInputStream(impSig));
+            if (StoreCrypto.verifyRsaSha256(data, sig, pem)) {
+                holder[0] = new StoreCatalog.Catalog(Json.parseObject(new String(data, "UTF-8")));
+                return null;
+            }
+            // imported catalog no longer verifies: drop it and fall back to the built-in one
+            imp.delete();
+            impSig.delete();
+        }
+        byte[] data = StoreCatalog.readAsset(this, "catalog.json");
+        byte[] sig = StoreCatalog.readAsset(this, "catalog.sig");
+        if (!StoreCrypto.verifyRsaSha256(data, sig, pem)) {
+            return "商店目录签名校验失败，已拒绝加载";
+        }
+        holder[0] = new StoreCatalog.Catalog(Json.parseObject(new String(data, "UTF-8")));
+        return null;
+    }
+
+    private void showHome() {
+        Context0 c = new Context0(this);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Itv.COLOR_BG);
+        LinearLayout col = SettingRow.container(this);
+        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
+        sv.addView(col, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        col.addView(Itv.text(this, "ITV 商店", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        TextView sub = Itv.text(this,
+                "无广告 · 无账号 · 已校验 " + visible.size() + " 款 · 目录时间 " + catalog.generatedAt,
+                Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = Itv.dp(this, 6);
+        slp.bottomMargin = Itv.dp(this, 12);
+        col.addView(sub, slp);
+
+        if (visible.isEmpty()) {
+            state.showEmpty("商店暂无可用应用",
+                    "目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。");
+            addImportRow(col);
+            state.showReady(sv);
+            return;
+        }
+
+        int featured = Math.min(6, visible.size());
+        col.addView(featuredRow("精选", visible.subList(0, featured)));
+        if (visible.size() > 6) {
+            int essEnd = Math.min(12, visible.size());
+            col.addView(featuredRow("必备", visible.subList(6, essEnd)));
+        }
+        Map<String, List<StoreCatalog.App>> cats = StoreCatalog.byCategory(visible);
+        for (Map.Entry<String, List<StoreCatalog.App>> e : cats.entrySet()) {
+            col.addView(featuredRow(categoryLabel(e.getKey()), e.getValue()));
+        }
+
+        addImportRow(col);
+        state.showReady(sv);
+        c.focusFirst(col);
+    }
+
+    private static final class Context0 {
+        private final Activity a;
+
+        Context0(Activity a) {
+            this.a = a;
+        }
+
+        void focusFirst(LinearLayout col) {
+            col.post(new Runnable() {
+                @Override
+                public void run() {
+                    for (int i = 0; i < col.getChildCount(); i++) {
+                        View v = col.getChildAt(i);
+                        if (v instanceof RowList) {
+                            View f = ((RowList) v).firstFocusable();
+                            if (f != null) {
+                                f.requestFocus();
+                                return;
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    private void addImportRow(LinearLayout col) {
+        SettingRow row = new SettingRow(this, "从 U 盘导入目录", "选择目录包 zip（含 catalog.json + catalog.sig）");
+        row.fullWidth();
+        row.setValue("");
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_IMPORT);
+                } catch (Throwable t) {
+                    osd.toast("无法打开文件选择器");
+                }
+            }
+        });
+        SettingRow.addSpaced(col, row, 10);
+    }
+
+    private RowList featuredRow(String title, List<StoreCatalog.App> apps) {
+        RowList row = new RowList(this, title);
+        for (final StoreCatalog.App a : apps) {
+            CardPoster p = new CardPoster(this, a.name, categoryLabel(a.category), Itv.tileColor(a.pkg));
+            p.setClickable(true);
+            p.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showDetail(a);
+                }
+            });
+            row.addItem(p, CardPoster.WIDTH_DP, CardPoster.HEIGHT_DP, 14);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Itv.dp(this, 14);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private static String categoryLabel(String c) {
+        if ("media".equals(c)) return "影视媒体";
+        if ("tools".equals(c)) return "工具";
+        if ("game".equals(c)) return "游戏";
+        if ("music".equals(c)) return "音乐";
+        if ("read".equals(c)) return "阅读";
+        if ("eff".equals(c)) return "效率";
+        return "其他";
+    }
+
+    private void showDetail(final StoreCatalog.App a) {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Itv.COLOR_BG);
+        LinearLayout col = SettingRow.container(this);
+        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
+        sv.addView(col, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        col.addView(Itv.text(this, a.name, Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+        int installed = StoreCatalog.installedVersion(this, a.pkg);
+        String status = installed < 0 ? "未安装" : (installed >= a.versionCode ? "已安装 v" + installed : "可更新（已装 v" + installed + "）");
+        SettingRow.addSpaced(col, Itv.text(this, a.pkg + " · v" + a.versionName + " · " + status,
+                Itv.SP_BODY, Itv.COLOR_TEXT2, false), 14);
+
+        SettingRow.addSpaced(col, info("分类", categoryLabel(a.category)), 8);
+        SettingRow.addSpaced(col, info("大小", String.format(Locale.US, "%.2f MB", a.size / 1024.0 / 1024.0)), 8);
+        SettingRow.addSpaced(col, info("最低系统", "Android API " + a.minSdk), 8);
+        SettingRow.addSpaced(col, info("支持 ABI", a.abis.isEmpty() ? "通用" : a.abis.toString()), 8);
+        SettingRow.addSpaced(col, info("SHA-256", a.sha256.substring(0, 16) + "…"), 8);
+
+        final SettingRow install = new SettingRow(this, "安装", "下载后校验 SHA-256 与 APK 证书");
+        install.fullWidth();
+        install.setValue(installed >= a.versionCode ? "已安装" : "按 OK 安装");
+        install.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                installApp(a, install);
+            }
+        });
+        SettingRow.addSpaced(col, install, 14);
+
+        SettingRow back = new SettingRow(this, "返回列表", "");
+        back.fullWidth();
+        back.setValue("");
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showHome();
+            }
+        });
+        SettingRow.addSpaced(col, back, 10);
+
+        state.showReady(sv);
+        install.requestFocus();
+    }
+
+    private SettingRow info(String title, String value) {
+        SettingRow row = new SettingRow(this, title, null);
+        row.fullWidth();
+        row.setValue(value);
+        row.setFocusable(false);
+        return row;
+    }
+
+    private void installApp(final StoreCatalog.App a, final SettingRow row) {
+        if (busy) {
+            osd.toast("正在处理上一个安装任务");
+            return;
+        }
+        if (StoreCatalog.installedVersion(this, a.pkg) >= a.versionCode) {
+            osd.toast("已安装相同或更高版本");
+            return;
+        }
+        busy = true;
+        row.setValue("下载中…");
+        final File target = new File(new File(getFilesDir(), "store_dl"), a.pkg + "-" + a.versionCode + ".apk");
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                try {
+                    StoreCrypto.download(a.url, catalog.cdnHosts, catalog.tlsPinSha256, target);
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            row.setValue("校验中…");
+                        }
+                    });
+                    String actual = StoreCrypto.sha256File(target);
+                    if (!a.sha256.equalsIgnoreCase(actual)) {
+                        target.delete();
+                        throw new SecurityException("SHA-256 校验失败，已删除下载包");
+                    }
+                    String signer = apkSignerSha256(target);
+                    if (a.signerSha256 != null && !a.signerSha256.isEmpty()
+                            && !a.signerSha256.replace(":", "").equalsIgnoreCase(signer)) {
+                        target.delete();
+                        throw new SecurityException("APK 证书校验失败，已删除下载包");
+                    }
+                } catch (Throwable t) {
+                    error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                }
+                final String err = error;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        busy = false;
+                        if (err != null) {
+                            row.setValue("安装失败");
+                            osd.toast(err);
+                            return;
+                        }
+                        Map<String, Object> args = new java.util.LinkedHashMap<String, Object>();
+                        args.put("path", target.getAbsolutePath());
+                        Result r = ItvRuntime.get().invoke(Capability.SILENT_INSTALL, "install", args);
+                        if (r.isOk()) {
+                            row.setValue("已提交安装");
+                            osd.toast("安装成功" + (r.data.get("sessionId") != null ? "（请在系统弹窗确认）" : ""));
+                        } else {
+                            row.setValue("安装失败");
+                            osd.toast(r.message);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private String apkSignerSha256(File apk) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                android.content.pm.PackageManager.GET_SIGNATURES);
+        if (pi == null || pi.signatures == null || pi.signatures.length == 0) {
+            return "";
+        }
+        return StoreCrypto.sha256Hex(pi.signatures[0].toByteArray());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_IMPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri uri = data.getData();
+            io.execute(new Runnable() {
+                @Override
+                public void run() {
+                    String msg;
+                    try {
+                        byte[] zipBytes = StoreCatalog.readAll(getContentResolver().openInputStream(uri));
+                        byte[] cat = null;
+                        byte[] sig = null;
+                        java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+                                new java.io.ByteArrayInputStream(zipBytes));
+                        java.util.zip.ZipEntry e;
+                        while ((e = zis.getNextEntry()) != null) {
+                            String n = e.getName();
+                            if (n.endsWith("/")) {
+                                continue;
+                            }
+                            if (n.equals("catalog.json") || n.endsWith("/catalog.json")) {
+                                cat = StoreCatalog.readAll(zis);
+                            } else if (n.equals("catalog.sig") || n.endsWith("/catalog.sig")) {
+                                sig = StoreCatalog.readAll(zis);
+                            }
+                        }
+                        zis.close();
+                        String pem = new String(StoreCatalog.readAsset(StoreActivity.this, "store_public.pem"), "UTF-8");
+                        boolean ok = cat != null && sig != null && StoreCrypto.verifyRsaSha256(cat, sig, pem);
+                        if (!ok) {
+                            msg = "U 盘目录签名无效，已拒绝导入（需包含 catalog.json 与 catalog.sig）";
+                        } else {
+                            FileOutputStream fo = new FileOutputStream(new File(getFilesDir(), "catalog_import.json"));
+                            fo.write(cat);
+                            fo.close();
+                            FileOutputStream fs = new FileOutputStream(new File(getFilesDir(), "catalog_import.sig"));
+                            fs.write(sig);
+                            fs.close();
+                            msg = "目录导入成功，已重新加载";
+                        }
+                    } catch (Throwable t) {
+                        msg = "导入失败：" + t.getClass().getSimpleName();
+                    }
+                    final String text = msg;
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            osd.toast(text);
+                            loadCatalog();
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdownNow();
+        super.onDestroy();
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "soc": "rk3568",
+  "vendor": "Rockchip",
+  "match": {
+    "hardware": [
+      "rockchip"
+    ]
+  },
+  "keylayout": "Vendor_0001_Product_0001.kl",
+  "quirks": [],
+  "paths": {
+    "display_mode": "/sys/class/drm/card0-HDMI-A-1/modes"
+  },
+  "note": "参考默认值；真机以 android/tools/itv/probe/itv_probe.py 输出为准"
+}

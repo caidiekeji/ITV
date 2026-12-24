@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Framework overlay for h3; only the three switches ITV relies on. -->
+<resources>
+    <bool name="config_lowRamDevice">true</bool>
+    <bool name="config_showNavigationBar">false</bool>
+    <bool name="config_enableMultiUserUI">false</bool>
+</resources>

@@ -1,0 +1,13 @@
+{
+  "soc": "a523",
+  "vendor": "Allwinner",
+  "match": {
+    "hardware": [
+      "allwinner"
+    ]
+  },
+  "keylayout": "Vendor_0001_Product_0001.kl",
+  "quirks": [],
+  "paths": {},
+  "note": "参考默认值；真机以 android/tools/itv/probe/itv_probe.py 输出为准"
+}

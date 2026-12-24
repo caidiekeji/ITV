@@ -1,0 +1,60 @@
+# ITV OS 5.0
+
+Android 电视系统套件：Launcher / Settings / Store / Maintainer / OTA / Diag / Setup + Capability 能力抽象层 +
+Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota / diag / flash / sizegate / packaging）。
+设计目标见需求文档：一套业务代码、一个 SoC 一个镜像、业务层零 SoC 分支。
+
+## 当前状态（如实）
+
+| 项 | 状态 |
+|----|------|
+| 11 个 APK（7 主应用 + 4 Legacy Kit） | ✅ 真实编译、签名(v1+v2)、zipalign，产物见 CI artifacts |
+| Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 33 项全过，行覆盖 92.7%（阈值 70%） |
+| Python 主机工具单测 | ✅ probe/route/repack/ota/store/gates/bringup/packaging/flash 等，合成夹具 |
+| 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；条目全部 `verified:false`（未校验不上架） |
+| 主机侧工具 | ✅ itv-probe / route / compat / repack / ota-pack / flash / diag / sizegate / packaging / bringup |
+| device/itv 四家 21 个 SoC 配置层 + template + common | ✅ 已生成（**参考配置，未在真机验证**） |
+| OTA 包（kind=app） | ✅ 签名并自校验；设备端恢复需系统签名/真机验证 |
+| AOSP+BSP 系统镜像（通道 D） | ❌ 未构建：需要厂商 BSP 源码树，CI 只产应用层与主机工具 |
+| 真机刷机 / 断电 50 次 / 实机性能 | ❌ 未验证（CI 无真机） |
+| 24 款商店应用的真实 APK 下载校验 | ❌ 未做（全部 pending） |
+
+## 快速开始
+
+```bash
+# 依赖：JDK 17、Android build-tools 34.0.0（aapt2/d8/zipalign/apksigner）、platform android-28、python3、openssl、e2fsprogs
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_SDK_ROOT=/path/to/sdk        # 含 build-tools/34.0.0 与 platforms/android-28/android.jar
+bash scripts/load_keys.sh                    # 解码测试用签名私钥（keys/*.pem.b64）
+
+python3 android/build/gen_icons.py
+python3 android/build/build_android.py       # -> out/apk/*.apk + out/apk/index.json
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+bash scripts/run_java_tests.sh               # JUnit + JaCoCo 覆盖率
+python3 android/tools/itv/gates/itv_lint.py
+python3 android/tools/itv/gates/itv_soc_purity.py
+python3 android/tools/itv/sizegate/itv_sizegate.py --tier T1
+python3 android/tools/itv/packaging/itv_packaging.py --patch-date 2026-12-01   # -> out/release/5.0.0/
+```
+
+## 目录
+
+```
+android/
+  build/           无 Gradle 的 APK 构建（aapt2 -> javac -> d8 -> zipalign -> apksigner）
+  packages/apps/ITV/   Capability / ITVUi / 7 主应用 / LegacyCommon / LegacyKit / Android.bp（AOSP 用）
+  device/itv/      common + template + 4 家 21 个 SoC + channels.json
+  vendor/itv/      看门狗/诊断（通道 D 骨架）
+  bootable/recovery-itv/  recovery 定制占位
+  patches/         patch 队列策略（当前 0 个 patch 文件）
+  tools/itv/       主机工具（Python 标准库）
+store/             商店 catalog（catalog.json / catalog.sig / apps/*.json / cdn.json）
+keys/              测试签名密钥（私有 PEM 以 .pem.b64 入库，CI 解码；非生产密钥）
+docs/              文档
+tests/             Python 单测 + Java 主机测试
+scripts/           load_keys.sh / run_java_tests.sh / sync_aosp_assets.py
+.github/workflows/ CI
+```
+
+文档索引：`docs/architecture.md`、`build.md`、`lanes.md`、`compatibility.md`、`device-support.md`、
+`brick-recovery.md`、`store.md`、`llm-protocol.md`、`community.md`。

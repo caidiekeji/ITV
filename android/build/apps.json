@@ -1,0 +1,171 @@
+{
+  "versionCode": 50000,
+  "versionName": "5.0.0",
+  "targetSdk": 28,
+  "compileSdk": 28,
+  "signingKey": "keys/itv_testkey.jks",
+  "apps": [
+    {
+      "id": "ITVLauncher",
+      "package": "org.itv.launcher",
+      "module": "Launcher",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#3D8BFF",
+      "builtin": true
+    },
+    {
+      "id": "ITVSettings",
+      "package": "org.itv.settings",
+      "module": "Settings",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#1F1F27",
+      "builtin": true
+    },
+    {
+      "id": "ITVStore",
+      "package": "org.itv.store",
+      "module": "Store",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#0E9F6E",
+      "builtin": true,
+      "extraAssets": [
+        {
+          "from": "store/catalog.json",
+          "as": "catalog.json"
+        },
+        {
+          "from": "store/catalog.sig",
+          "as": "catalog.sig"
+        },
+        {
+          "from": "keys/itv_store_public.pem",
+          "as": "store_public.pem"
+        }
+      ]
+    },
+    {
+      "id": "ITVMaintainer",
+      "package": "org.itv.maintainer",
+      "module": "Maintainer",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#D97706",
+      "builtin": true
+    },
+    {
+      "id": "ITVOta",
+      "package": "org.itv.ota",
+      "module": "Ota",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#7C3AED",
+      "builtin": true,
+      "extraAssets": [
+        {
+          "from": "keys/itv_ota_public.pem",
+          "as": "ota_public.pem"
+        }
+      ]
+    },
+    {
+      "id": "ITVDiag",
+      "package": "org.itv.diag",
+      "module": "Diag",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#475569",
+      "builtin": true
+    },
+    {
+      "id": "ITVSetup",
+      "package": "org.itv.setup",
+      "module": "Setup",
+      "minSdk": 21,
+      "shared": [
+        "ITVUi",
+        "Capability"
+      ],
+      "iconColor": "#0EA5E9",
+      "builtin": true
+    },
+    {
+      "id": "ITVLauncher4",
+      "package": "org.itv.legacy.launcher",
+      "module": "LegacyKit/launcher4",
+      "minSdk": 14,
+      "shared": [
+        "LegacyCommon"
+      ],
+      "iconColor": "#3D8BFF",
+      "builtin": true
+    },
+    {
+      "id": "ITVStoreLegacy",
+      "package": "org.itv.legacy.store",
+      "module": "LegacyKit/store",
+      "minSdk": 14,
+      "shared": [
+        "LegacyCommon"
+      ],
+      "iconColor": "#0E9F6E",
+      "builtin": true,
+      "extraAssets": [
+        {
+          "from": "store/catalog.json",
+          "as": "catalog.json"
+        },
+        {
+          "from": "store/catalog.sig",
+          "as": "catalog.sig"
+        },
+        {
+          "from": "keys/itv_store_public.pem",
+          "as": "store_public.pem"
+        }
+      ]
+    },
+    {
+      "id": "ITVMaintainerLegacy",
+      "package": "org.itv.legacy.maintainer",
+      "module": "LegacyKit/maintainer",
+      "minSdk": 14,
+      "shared": [
+        "LegacyCommon"
+      ],
+      "iconColor": "#D97706",
+      "builtin": true
+    },
+    {
+      "id": "ITVDiagLegacy",
+      "package": "org.itv.legacy.diag",
+      "module": "LegacyKit/diag",
+      "minSdk": 14,
+      "shared": [
+        "LegacyCommon"
+      ],
+      "iconColor": "#475569",
+      "builtin": true
+    }
+  ]
+}

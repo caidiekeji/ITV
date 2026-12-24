@@ -1,0 +1,17 @@
+{
+  "soc": "s805",
+  "vendor": "Amlogic",
+  "match": {
+    "hardware": [
+      "amlogic"
+    ]
+  },
+  "keylayout": "Vendor_0001_Product_0001.kl",
+  "quirks": [
+    "legacy_tv_input"
+  ],
+  "paths": {
+    "display_mode": "/sys/class/display/mode"
+  },
+  "note": "参考默认值；真机以 android/tools/itv/probe/itv_probe.py 输出为准"
+}

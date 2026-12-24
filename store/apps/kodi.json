@@ -1,0 +1,18 @@
+{
+  "id": "kodi",
+  "name": "Kodi",
+  "package": "org.xbmc.kodi",
+  "category": "media",
+  "version_name": "",
+  "version_code": 0,
+  "min_sdk": 14,
+  "abis": [],
+  "required_features": [],
+  "size": 0,
+  "sha256": "",
+  "url": "",
+  "signer_sha256": "",
+  "official_page": "https://kodi.tv/download/android/",
+  "verified": false,
+  "note": "pending verification: run itv_store_verify.py with the official APK"
+}

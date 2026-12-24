@@ -1,0 +1,18 @@
+{
+  "id": "itvremote",
+  "name": "ITV Remote",
+  "package": "org.itv.remote",
+  "category": "tools",
+  "version_name": "",
+  "version_code": 0,
+  "min_sdk": 14,
+  "abis": [],
+  "required_features": [],
+  "size": 0,
+  "sha256": "",
+  "url": "",
+  "signer_sha256": "",
+  "official_page": "in-repo",
+  "verified": false,
+  "note": "pending verification: run itv_store_verify.py with the official APK"
+}

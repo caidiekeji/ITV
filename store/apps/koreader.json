@@ -1,0 +1,18 @@
+{
+  "id": "koreader",
+  "name": "KOReader",
+  "package": "org.koreader.launcher",
+  "category": "read",
+  "version_name": "",
+  "version_code": 0,
+  "min_sdk": 14,
+  "abis": [],
+  "required_features": [],
+  "size": 0,
+  "sha256": "",
+  "url": "",
+  "signer_sha256": "",
+  "official_page": "https://github.com/koreader/koreader/releases",
+  "verified": false,
+  "note": "pending verification: run itv_store_verify.py with the official APK"
+}

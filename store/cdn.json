@@ -1,0 +1,13 @@
+{
+  "key_id": "itv-store-test-1",
+  "cdn_hosts": [
+    "github.com",
+    "objects.githubusercontent.com",
+    "download.videolan.org",
+    "mirrors.kodi.tv",
+    "buildbot.libretro.com",
+    "f-droid.org",
+    "*.f-droid.org"
+  ],
+  "tls_pin_sha256": ""
+}

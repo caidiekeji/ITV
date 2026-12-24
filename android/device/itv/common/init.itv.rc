@@ -1,0 +1,3 @@
+# Shared ITV init additions (no SoC names).
+on post-fs-data
+    mkdir /data/itv 0770 system system
