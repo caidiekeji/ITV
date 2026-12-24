@@ -284,6 +284,40 @@ class HomeFocusParseTest(unittest.TestCase):
             '<hierarchy><node class="android.widget.TextView" text="全部应用" focused="true"/></hierarchy>'))
 
 
+class Fr13RemovalTest(unittest.TestCase):
+    class FakeExt4:
+        tree = {
+            "/system/app": [("WeirdCalcFolder", "040755", 0), ("Provision", "040755", 0)],
+            "/system/app/WeirdCalcFolder": [("calc.apk", "100644", 0)],
+            "/system/app/Provision": [("prov.apk", "100644", 0)],
+        }
+
+        def ls(self, p):
+            return self.tree.get(p, [])
+
+        def dump(self, src, dst):
+            Path(dst).write_bytes(b"apk")
+            return True
+
+    def test_package_name_match_catches_renamed_dir_and_keeps_system(self):
+        orig = itv_image.apk_info
+        calls = {"n": 0}
+
+        def info(p, b):
+            calls["n"] += 1
+            return {"package": "com.android.calculator2" if calls["n"] == 1 else "com.android.provision",
+                    "permissions": []}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        itv_image.apk_info = info
+        try:
+            found = itv_image.find_fr13_dirs(self.FakeExt4(), tmp, Path("/bt"))
+        finally:
+            itv_image.apk_info = orig
+        self.assertEqual(["/system/app/WeirdCalcFolder"], [f["dir"] for f in found])
+        self.assertEqual("com.android.calculator2", found[0]["package"])
+
+
 class UiXmlHelpersTest(unittest.TestCase):
     XML = ('<hierarchy><node text="商店" bounds="[10,20][110,120]"/>'
            '<node text="系统更新" bounds="[200,300][400,340]"/>'

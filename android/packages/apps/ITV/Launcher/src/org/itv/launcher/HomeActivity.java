@@ -313,13 +313,6 @@ public final class HomeActivity extends Activity {
         if (done == 1 || ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SETUP_DONE, 0) == 1) {
             return;
         }
-        try {
-            if (android.provider.Settings.Global.getInt(getContentResolver(), "device_provisioned", 0) != 1) {
-                return;
-            }
-        } catch (Throwable ignored) {
-            // keep conservative: only auto-launch once device is provisioned
-        }
         setupLaunched = true;
         handler.postDelayed(new Runnable() {
             @Override

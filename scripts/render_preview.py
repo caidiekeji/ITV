@@ -67,13 +67,10 @@ GLYPH_FOR = {
 }
 
 # Labels from res/values/strings.xml; same order as AppRepository.CURATED (cold-start frequent order).
+# Cold-boot user-facing apps: internal modules (OTA/Maintainer/Diag/Setup) are NOT desktop icons.
 APPS = [
-    ("升级", "Ota", "org.itv.ota", "ota"),
     ("商店", "Store", "org.itv.store", "store"),
     ("设置", "Settings", "org.itv.settings", "settings"),
-    ("维护", "Maintainer", "org.itv.maintainer", "maintainer"),
-    ("诊断", "Diag", "org.itv.diag", "diag"),
-    ("向导", "Setup", "org.itv.setup", "setup"),
 ]
 FOCUS_TEXT = "#E6E6F0"
 
@@ -327,26 +324,30 @@ def add(sid, label, body, note=""):
 
 
 # 1-3. Home (T1/T2): Apple tvOS layout — 16:9 Top Shelf + 5:3 app icon row on one 1120dp grid.
+QUICK_ICONS = [("信号源", "source"), ("网络", "network"), ("设置", "gear"), ("全部应用", "apps")]
+
+
 def home_body(focus_poster_idx=None, focus_icon_idx=None, focus_chip=False):
-    posters_html = "".join(poster(a[0], None, GLYPH_FOR.get(a[2]), a[2], focused=(i == focus_poster_idx))
-                           for i, a in enumerate(APPS))
-    icons = [icon_tile(a[0], pkg=a[2], focused=(i == focus_icon_idx)) for i, a in enumerate(APPS[:5])]
-    icons.append(icon_tile("全部应用", glyph="apps", seed=None, focused=(5 == focus_icon_idx)))
+    posters_html = poster("商店", None, "bag", "org.itv.store", focused=(focus_poster_idx == 0))
+    icons = []
+    for i, (label, glyph) in enumerate(QUICK_ICONS):
+        icons.append('<div style="width:%dpx;flex:none">%s</div>' % (160 * 3 // 2,
+                     icon_tile(label, glyph=glyph, focused=(i == focus_icon_idx), gap_px=0)))
     freq_html = "".join(icons)
     return """
 <div class="safe"><div class="home">
   %s
-  <div class="shelf"><div class="rowhead">推荐</div><div class="row">%s</div></div>
-  <div class="shelf"><div class="rowhead">常用应用</div><div class="row">%s</div></div>
+  <div class="shelf"><div class="rowhead">应用</div><div class="row">%s</div></div>
+  <div class="shelf"><div class="rowhead">快捷功能</div><div class="row">%s</div></div>
 </div></div>
 """ % (clock_bar(focus_chip=focus_chip), posters_html, freq_html)
 
 
-add("home", "桌面（Apple tvOS）· 初始焦点：推荐第 1 张「升级」（16:9 色彩海报，1.08x 浮起 + 白细边）",
-    home_body(focus_poster_idx=0), "默认焦点：推荐第 1 张；4 张完整 16:9 + 第 5 张右缘露出")
-add("home-apps", "桌面（Apple tvOS）· 焦点下移到常用应用第 1 个 5:3 图标（白细边 + 名称浮现）",
-    home_body(focus_icon_idx=0), "6 个 160x96dp（5:3）图标与上行严格 1120dp 对齐；未聚焦图标隐藏名称")
-add("home-compact", "桌面（T3/T4 紧凑版）· 4 列 5:3 图标网格（名称常显）", """
+add("home", "桌面 · 初始焦点：「应用」行第 1 张「商店」海报（OTA/维护/诊断不在桌面）",
+    home_body(focus_poster_idx=0), "默认焦点：应用行第 1 张；工具入口收进设置与全部应用")
+add("home-apps", "桌面 · 焦点下移到「快捷功能」第 1 个 5:3 图标（信号源）",
+    home_body(focus_icon_idx=0), "4 个 160x96dp（5:3）快捷图标；未聚焦图标隐藏名称")
+add("home-compact", "桌面（T3/T4 紧凑版）· 可见应用 5:3 图标网格（名称常显）", """
 <div class="safe"><div class="home">
   %s
   <div style="display:flex;flex-wrap:wrap;margin-top:18px">%s</div>
@@ -354,7 +355,7 @@ add("home-compact", "桌面（T3/T4 紧凑版）· 4 列 5:3 图标网格（名�
 """ % (clock_bar(), "".join(
     '<div style="width:25%%;display:flex;justify-content:center;padding:15px 0">%s</div>' %
     icon_tile(a[0], pkg=a[2], focused=(i == 0), always_label=True) for i, a in enumerate(APPS))),
-    "T3/T4 降级：仅应用网格 + 时钟条，图标名称常显")
+    "T3/T4 紧凑：仅可见应用网格 + 时钟条，图标名称常显")
 
 # 4. Settings hub — 2x4 icon tile grid
 SECTIONS = [("network", "网络"), ("display", "显示"), ("sound", "声音"), ("storage", "存储"),

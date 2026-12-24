@@ -205,6 +205,10 @@ public final class SetupActivity extends Activity {
                 ItvRuntime.get().prefs().edit().putInt(ItvRuntime.KEY_SETUP_DONE, 1).apply();
                 try {
                     android.provider.Settings.Global.putString(getContentResolver(), ItvRuntime.KEY_SETUP_DONE, "1");
+                    // ITV SetupWizard replaces stock SetupWizard: complete AOSP user provisioning
+                    // so WindowManager no longer blocks HOME launches ("user setup is in progress").
+                    android.provider.Settings.Global.putInt(getContentResolver(), "device_provisioned", 1);
+                    android.provider.Settings.Secure.putInt(getContentResolver(), "user_setup_complete", 1);
                 } catch (Throwable ignored) {
                     // GlobalSettingsPrefs already persisted via global or fallback
                 }

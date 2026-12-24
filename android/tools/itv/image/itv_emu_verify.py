@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as etree
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -387,9 +388,25 @@ def tap_text(emu, text, exact=True):
     if not centers:
         return False
     x, y = centers[0]
-    emu.adb_sh(["shell", "input", "tap", str(x), str(y)], timeout=30)
+    # Use a realistic 160ms press (input tap emits eventTime==downTime, which TV views treat as
+    # focus-only without completing performClick on API 28 emulator).
+    emu.adb_sh(["shell", "input", "swipe", str(x), str(y), str(x), str(y), "160"], timeout=30)
     time.sleep(1.5)
     return True
+
+
+def tap_until_xml(emu, tap_label, expect_text, exact_tap=True, exact_expect=True, attempts=3, timeout=18):
+    ok = False
+    xml = ""
+    for _ in range(attempts):
+        tapped = tap_text(emu, tap_label, exact=exact_tap)
+        ok = ok or tapped
+        if expect_text is None:
+            return tapped, ""
+        hit, xml = wait_xml_text(emu, expect_text, exact=exact_expect, timeout=timeout if tapped else 2)
+        if hit:
+            return True, xml
+    return ok, xml
 
 
 def wait_xml_text(emu, text, exact=False, timeout=25):
@@ -485,8 +502,6 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         stock_gone = "package:com.android.launcher3" not in pkgs
         check("stock_launcher_removed", stock_gone, "com.android.launcher3 absent=%s" % stock_gone)
         check("home_is_itv_launcher", component_is(home, "org.itv.launcher", "HomeActivity"), "resolved HOME: %s" % home)
-        check("device_provisioned", emu.adb_sh(["shell", "settings", "get", "global", "device_provisioned"])[1].strip() == "1",
-              "device_provisioned checked")
 
         bloat = {"com.android.calculator", "com.android.calculator2", "com.android.calendar",
                  "com.android.email", "com.android.browser"}
@@ -552,6 +567,8 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         check("first_boot_wizard_completes_and_persists",
               after_wizard.startswith("org.itv.launcher/") and setup_flag == "1",
               "resumed=%s flag=%s steps=%d" % (after_wizard, setup_flag, wizard_steps))
+        prov_val = emu.adb_sh(["shell", "settings", "get", "global", "device_provisioned"])[1].strip()
+        check("device_provisioned_after_setup", prov_val == "1", "device_provisioned=%s after wizard" % prov_val)
         emu.adb_sh(["shell", "am", "force-stop", "org.itv.launcher"], timeout=20)
         emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_HOME"], timeout=20)
         time.sleep(4)
@@ -606,25 +623,29 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         emu.adb_sh(["shell", "am", "start", "-n", "org.itv.settings/.SettingsActivity"], timeout=30)
         time.sleep(3)
         record_shot("real-03-settings.png", "org.itv.settings")
-        ok_sys = tap_text(emu, "系统", exact=True)
-        time.sleep(0.8)
-        ok_ota_row = tap_text(emu, "系统更新", exact=True)
-        time.sleep(3)
+        ok_sys, _ = tap_until_xml(emu, "系统", "系统更新", exact_tap=True, exact_expect=True, attempts=3, timeout=15)
+        ok_ota_row, _ = tap_until_xml(emu, "系统更新", "当前系统版本", exact_tap=True, exact_expect=True, attempts=3, timeout=15)
+        time.sleep(2)
         ota_resumed = resumed_activity(emu)
         check("settings_system_opens_ota_real_path",
               ok_sys and ok_ota_row and component_is(ota_resumed, "org.itv.ota", "OtaActivity"),
               "tap_sys=%s tap_ota=%s resumed=%s" % (ok_sys, ok_ota_row, ota_resumed))
+        if not ok_ota_row or not component_is(ota_resumed, "org.itv.ota", "OtaActivity"):
+            (out / "screenshots" / "ota_nav_debug.xml").write_text(ui_dump(emu), encoding="utf-8")
 
         found_list, _ = wait_xml_text(emu, "itv_ota_evil.zip", exact=False, timeout=15)
         check("ota_lists_downloaded_zips", found_list, "listed=%s" % found_list)
         # Test adversarial package first; it must fail verification without ever reaching install confirmation.
-        tap_text(emu, "itv_ota_evil.zip", exact=False)
-        rejected, rej_xml = wait_xml_text(emu, "E_PARSE", exact=False, timeout=40)
+        _, rej_xml = tap_until_xml(emu, "itv_ota_evil.zip", "E_PARSE", exact_tap=True, exact_expect=False,
+                                   attempts=3, timeout=20)
+        rejected = xml_has_text(rej_xml, "E_PARSE", exact=False)
         check("ota_adversarial_extra_payload_rejected",
               rejected and not xml_has_text(rej_xml, "确认安装升级包", exact=False), "rejected=%s" % rejected)
+        if not rejected:
+            (out / "screenshots" / "ota_evil_debug.xml").write_text(rej_xml, encoding="utf-8")
 
-        tap_text(emu, "itv_ota_good.zip", exact=False)
-        verified, _ = wait_xml_text(emu, "确认安装升级包", exact=False, timeout=40)
+        verified, _ = tap_until_xml(emu, "itv_ota_good.zip", "确认安装升级包", exact_tap=True,
+                                    exact_expect=False, attempts=3, timeout=20)
         check("ota_valid_signed_package_verifies", verified, "verified=%s" % verified)
         record_shot("real-05-ota.png", "org.itv.ota")
         if verified:
@@ -647,20 +668,29 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         check("store_shows_verified_apps", xml_has_text(store_xml, "Next Player") and
               not xml_has_text(store_xml, "商店暂无可用应用"), "nextplayer=" + str(xml_has_text(store_xml, "Next Player")))
         record_shot("real-04-store.png", "org.itv.store")
-        tap_text(emu, "Next Player", exact=True)
-        time.sleep(1.5)
+        ok_card, _ = tap_until_xml(emu, "Next Player", "返回列表", exact_tap=True, exact_expect=True,
+                                   attempts=3, timeout=12)
         ok_install = tap_text(emu, "安装", exact=True)
         pm_path = ""
         open_btn_seen = False
+        last_store_xml = ""
         install_deadline = time.time() + 180
+        retried_install = False
         while time.time() < install_deadline:
             pm_path = emu.adb_sh(["shell", "pm", "path", "dev.anilbeesetti.nextplayer"], timeout=30)[1].strip()
-            open_btn_seen = xml_has_text(ui_dump(emu, attempts=1), "打开", exact=True)
+            last_store_xml = ui_dump(emu, attempts=1)
+            open_btn_seen = xml_has_text(last_store_xml, "打开", exact=True)
             if pm_path.startswith("package:") and open_btn_seen:
                 break
+            if not retried_install and time.time() > install_deadline - 135 and xml_has_text(last_store_xml, "安装", exact=True):
+                tap_text(emu, "安装", exact=True)
+                retried_install = True
             time.sleep(4)
-        check("store_silently_installs_nextplayer", ok_install and pm_path.startswith("package:") and open_btn_seen,
-              "pm_path=%s open_btn=%s" % (pm_path[:80], open_btn_seen))
+        check("store_silently_installs_nextplayer",
+              ok_card and ok_install and pm_path.startswith("package:") and open_btn_seen,
+              "card=%s tap=%s pm_path=%s open_btn=%s" % (ok_card, ok_install, pm_path[:60], open_btn_seen))
+        if not (pm_path.startswith("package:") and open_btn_seen):
+            (out / "screenshots" / "store_install_debug.xml").write_text(last_store_xml, encoding="utf-8")
 
         emu.adb_sh(["shell", "input", "keyevent", "KEYCODE_HOME"], timeout=20)
         time.sleep(5)
@@ -676,11 +706,15 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         ok_diag_btn = tap_text(emu, "导出诊断包", exact=True)
         diag_remote_dir = "/sdcard/Android/data/org.itv.diag/files/diag"
         diag_ls = ""
-        for _ in range(15):
-            diag_ls = emu.adb_sh(["shell", "ls", diag_remote_dir], timeout=30)[1].strip()
+        for attempt_round in range(2):
+            for _ in range(12):
+                diag_ls = emu.adb_sh(["shell", "ls", diag_remote_dir], timeout=30)[1].strip()
+                if ".zip" in diag_ls:
+                    break
+                time.sleep(2)
             if ".zip" in diag_ls:
                 break
-            time.sleep(2)
+            tap_text(emu, "导出诊断包", exact=True)
         diag_local_dir = out / "pulled-diag"
         diag_local_dir.mkdir(exist_ok=True)
         diag_zip_ok = False
@@ -704,11 +738,15 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
         ok_m_btn = tap_text(emu, "导出运行日志", exact=True)
         m_remote_dir = "/sdcard/Android/data/org.itv.maintainer/files/maintainer"
         m_ls = ""
-        for _ in range(15):
-            m_ls = emu.adb_sh(["shell", "ls", m_remote_dir], timeout=30)[1].strip()
+        for attempt_round in range(2):
+            for _ in range(12):
+                m_ls = emu.adb_sh(["shell", "ls", m_remote_dir], timeout=30)[1].strip()
+                if ".zip" in m_ls:
+                    break
+                time.sleep(2)
             if ".zip" in m_ls:
                 break
-            time.sleep(2)
+            tap_text(emu, "导出运行日志", exact=True)
         m_local_dir = out / "pulled-maintainer"
         m_local_dir.mkdir(exist_ok=True)
         m_zip_ok = False
@@ -737,7 +775,7 @@ def verify(image, manifest, out_dir, sdk_root, sysdir, avd_name="itv_ci", timeou
               "all screenshots show expected ITV app" if not wrong else wrong)
         blanks = [s["file"] + " " + str(s["stats"]) for s in result["screenshots"] if s["blank"]]
         check("screenshots_not_blank", not blanks and len(result["screenshots"]) >= len(EXPECTED_CANONICAL_SHOTS),
-              "all screenshots have real UI content" if not blanks else blanks)
+              "all screenshots non-blank (%d)" % len(result["screenshots"]) if not blanks else blanks)
 
         rc, crash = emu.adb_sh(["logcat", "-d", "-b", "crash"], timeout=30)
         itv_crash = [l.strip() for l in crash.splitlines() if "org.itv" in l]

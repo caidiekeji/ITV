@@ -276,13 +276,39 @@ def filter_privapp_permissions(perms):
     return sorted(p for p in (perms or []) if p in PRIVAPP_ALLOWED)
 
 
-def find_fr13_dirs(ext4):
+def find_fr13_dirs(ext4, workdir=None, bt_dir=None):
+    """FR-13 phone app removal: primary match by real APK package name (aapt2), dir-name fallback.
+
+    SDK images do not always name Calculator directories "Calculator"/"Calculator2", so pure
+    directory-name matching misses installed phone apps. Package-name matching is exact.
+    """
     removed = []
     for base in ("/system/priv-app", "/system/app"):
         for name, mode, _ in ext4.ls(base):
-            if mode.startswith("04") and name in FR13_REMOVE_DIRS:
-                removed.append({"dir": base + "/" + name, "name": name, "package": "",
-                                "method": "fr13-dir"})
+            if not mode.startswith("04"):
+                continue
+            d = base + "/" + name
+            apks = []
+            for sub, smode, _ in ext4.ls(d):
+                if smode.startswith("04"):
+                    apks += [d + "/" + sub + "/" + f for f, fm, _ in ext4.ls(d + "/" + sub)
+                             if fm.startswith("10") and f.endswith(".apk")]
+                elif smode.startswith("10") and sub.endswith(".apk"):
+                    apks.append(d + "/" + sub)
+            pkg = None
+            if apks and workdir is not None and bt_dir is not None:
+                host = os.path.join(workdir, "fr13_%s.apk" % hashlib.md5(d.encode()).hexdigest()[:8])
+                try:
+                    if ext4.dump(apks[0], host):
+                        pkg = apk_info(Path(host), bt_dir)["package"]
+                finally:
+                    try:
+                        os.unlink(host)
+                    except OSError:
+                        pass
+            if pkg in FR13_REMOVE_PKGS or (pkg is None and name in FR13_REMOVE_DIRS):
+                removed.append({"dir": d, "name": name, "package": pkg or "",
+                                "method": "fr13-pkg" if pkg in FR13_REMOVE_PKGS else "fr13-dir"})
     return removed
 
 
@@ -356,7 +382,7 @@ def build(base, apks_dir, out_dir, version, target="x86_64", bootanimation=None,
             cmds += remove_tree(ext4, app["dir"])
 
         # 1b) PRD FR-13 phone bloat removal (matches package name via aapt2 and exact dir name)
-        fr13 = find_fr13_dirs(ext4)
+        fr13 = find_fr13_dirs(ext4, str(work), bt_dir)
         extra_removed = []
         for item in fr13:
             removed.append(item)
