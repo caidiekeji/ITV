@@ -1,15 +1,15 @@
 {
   "tool": "itv-emu-verify",
   "image": "itv-5.0.0-x86_64-user-system.img",
-  "image_sha256": "1d706b3ff025a1cd736e24954ecd82b3581ef430d9a3e7cf5728ee697182c531",
+  "image_sha256": "773a775d6c680a1e270b90aabe789bab51beb137062d9a35607a2b092c01a300",
   "sdk_image": "system-images;android-28;default;x86_64",
   "avd": "itv_ci",
-  "started_at": "2026-12-24T22:13:21Z",
+  "started_at": "2026-12-24T23:25:06Z",
   "checks": [
     {
       "name": "build_props",
       "ok": true,
-      "detail": "all 5 ro.itv.* props match"
+      "detail": "all 6 props match (incl. rollback_index=0)"
     },
     {
       "name": "android_sdk",
@@ -19,7 +19,7 @@
     {
       "name": "itv_packages_installed",
       "ok": true,
-      "detail": "7/7 ITV packages present in pm list -s"
+      "detail": "7 ITV packages present"
     },
     {
       "name": "stock_launcher_removed",
@@ -32,9 +32,14 @@
       "detail": "resolved HOME: org.itv.launcher/.HomeActivity"
     },
     {
-      "name": "resumed_is_itv_home",
+      "name": "fr13_phone_apps_removed",
       "ok": true,
-      "detail": "resumed: org.itv.launcher/.HomeActivity"
+      "detail": "present=[]"
+    },
+    {
+      "name": "launcher_intent_excludes_internal_tools",
+      "ok": true,
+      "detail": "launcher packages=['com.android.documentsui', 'com.android.messaging', 'com.android.quicksearchbox', 'com.android.settings', 'com.android.traceur', 'org.chromium.webview_shell', 'org.itv.settings', 'org.itv.store']"
     },
     {
       "name": "bootanimation_in_image",
@@ -44,12 +49,12 @@
     {
       "name": "launcher_apk_in_image",
       "ok": true,
-      "detail": "device=63eed42543c9f299"
+      "detail": "device=9d36a5f0c3cd992c"
     },
     {
       "name": "selinux_labels",
       "ok": true,
-      "detail": "50 paths labeled u:object_r:system_file:s0"
+      "detail": "51 paths labeled u:object_r:system_file:s0"
     },
     {
       "name": "no_selinux_denials",
@@ -57,34 +62,114 @@
       "detail": "avc denials touching ITV/unlabeled: 0"
     },
     {
-      "name": "device_provisioned",
+      "name": "first_boot_wizard_auto_started",
       "ok": true,
-      "detail": "device_provisioned=1"
+      "detail": "org.itv.setup/.SetupActivity"
     },
     {
-      "name": "launcher_process_alive",
+      "name": "first_boot_wizard_completes_and_persists",
       "ok": true,
-      "detail": "pid=2496"
+      "detail": "resumed=org.itv.launcher/.HomeActivity flag=1 steps=5"
+    },
+    {
+      "name": "device_provisioned_after_setup",
+      "ok": true,
+      "detail": "device_provisioned=1 after wizard"
+    },
+    {
+      "name": "wizard_not_reshown_after_home_relaunch",
+      "ok": true,
+      "detail": "org.itv.launcher/.HomeActivity"
     },
     {
       "name": "home_default_focus",
       "ok": true,
-      "detail": "focused: ['FrameLayout:升级']"
+      "detail": "focused: ['FrameLayout:商店']"
+    },
+    {
+      "name": "home_shelf_excludes_phone_bloat",
+      "ok": true,
+      "detail": "phone_bloat_on_shelf=[]"
+    },
+    {
+      "name": "home_dpad_down_focuses_quick_row",
+      "ok": true,
+      "detail": "['LinearLayout:信号源']"
+    },
+    {
+      "name": "ota_test_packages_staged",
+      "ok": true,
+      "detail": "itv_ota_evil.zip\nitv_ota_good.zip\n"
+    },
+    {
+      "name": "settings_system_opens_ota_real_path",
+      "ok": true,
+      "detail": "tap_sys=True tap_ota=True resumed=org.itv.ota/.OtaActivity"
+    },
+    {
+      "name": "ota_lists_downloaded_zips",
+      "ok": true,
+      "detail": "listed=True"
+    },
+    {
+      "name": "ota_adversarial_extra_payload_rejected",
+      "ok": true,
+      "detail": "rejected=True"
+    },
+    {
+      "name": "ota_valid_signed_package_verifies",
+      "ok": true,
+      "detail": "verified=True"
+    },
+    {
+      "name": "ota_real_install_and_rollback_index_persisted",
+      "ok": true,
+      "detail": "ui=True itv_g_itv_rollback_index=3"
+    },
+    {
+      "name": "ota_log_export_real_file",
+      "ok": true,
+      "detail": ".0.0-ci-verify（rollback 3），请确认安装\n2026-12-24 23:27:43 INSTALL_START itv_ota_good.zip rollback=3\n2026-12-24 23:27:43 INSTALL_OK 系统组件更新完成（v5.0.0-ci-verify，共 1 个包）\n"
+    },
+    {
+      "name": "store_shows_verified_apps",
+      "ok": true,
+      "detail": "nextplayer=True"
+    },
+    {
+      "name": "store_silently_installs_nextplayer",
+      "ok": true,
+      "detail": "card=True tap=True pm_path=package:/data/app/dev.anilbeesetti.nextplayer-rTOUXkE10FMtRj open_btn=True"
+    },
+    {
+      "name": "home_shows_store_installed_app",
+      "ok": true,
+      "detail": "has NextPlayer=True"
+    },
+    {
+      "name": "diag_export_valid_zip",
+      "ok": true,
+      "detail": "itv_diag_20261224_232923.zip"
+    },
+    {
+      "name": "maintainer_export_valid_zip",
+      "ok": true,
+      "detail": "itv_diag_20261224_233004.zip"
     },
     {
       "name": "screenshots_captured",
       "ok": true,
-      "detail": "8/8 screenshots"
+      "detail": "9/9 expected screenshots captured (9 total)"
     },
     {
       "name": "screens_show_expected_app",
       "ok": true,
-      "detail": "all 8 screenshots show the expected ITV app"
+      "detail": "all screenshots show expected ITV app"
     },
     {
       "name": "screenshots_not_blank",
       "ok": true,
-      "detail": "all screenshots have real UI content"
+      "detail": "all screenshots non-blank (9)"
     },
     {
       "name": "no_itv_crash",
@@ -99,110 +184,142 @@
     {
       "name": "no_selinux_denials_after_launch",
       "ok": true,
-      "detail": "avc denials after launching every app: 0"
+      "detail": "avc denials after full user journey: 0"
     }
   ],
   "screenshots": [
     {
+      "file": "screenshots/real-08-setup.png",
+      "activity": "org.itv.setup/.SetupActivity",
+      "expect_package": "org.itv.setup",
+      "size": 129112,
+      "blank": false,
+      "stats": {
+        "non_dark": 0.0955,
+        "colors": 103
+      }
+    },
+    {
       "file": "screenshots/real-01-home.png",
       "activity": "org.itv.launcher/.HomeActivity",
       "expect_package": "org.itv.launcher",
-      "size": 275156,
+      "size": 172831,
       "blank": false,
       "stats": {
-        "non_dark": 0.2335,
-        "colors": 417
+        "non_dark": 0.0998,
+        "colors": 217
       }
     },
     {
       "file": "screenshots/real-02-home-focus.png",
       "activity": "org.itv.launcher/.HomeActivity",
       "expect_package": "org.itv.launcher",
-      "size": 274453,
+      "size": 172843,
       "blank": false,
       "stats": {
-        "non_dark": 0.2296,
-        "colors": 422
+        "non_dark": 0.0972,
+        "colors": 226
       }
     },
     {
       "file": "screenshots/real-03-settings.png",
       "activity": "org.itv.settings/.SettingsActivity",
       "expect_package": "org.itv.settings",
-      "size": 159582,
+      "size": 160365,
       "blank": false,
       "stats": {
-        "non_dark": 0.076,
-        "colors": 117
-      }
-    },
-    {
-      "file": "screenshots/real-04-store.png",
-      "activity": "org.itv.store/.StoreActivity",
-      "expect_package": "org.itv.store",
-      "size": 160960,
-      "blank": false,
-      "stats": {
-        "non_dark": 0.0923,
-        "colors": 103
+        "non_dark": 0.0842,
+        "colors": 116
       }
     },
     {
       "file": "screenshots/real-05-ota.png",
       "activity": "org.itv.ota/.OtaActivity",
       "expect_package": "org.itv.ota",
-      "size": 206805,
+      "size": 271357,
       "blank": false,
       "stats": {
-        "non_dark": 0.1089,
-        "colors": 108
+        "non_dark": 0.1371,
+        "colors": 114
+      }
+    },
+    {
+      "file": "screenshots/real-04-store.png",
+      "activity": "org.itv.store/.StoreActivity",
+      "expect_package": "org.itv.store",
+      "size": 213916,
+      "blank": false,
+      "stats": {
+        "non_dark": 0.0608,
+        "colors": 131
+      }
+    },
+    {
+      "file": "screenshots/real-09-home-with-app.png",
+      "activity": "org.itv.launcher/.HomeActivity",
+      "expect_package": "org.itv.launcher",
+      "size": 204558,
+      "blank": false,
+      "stats": {
+        "non_dark": 0.1295,
+        "colors": 255
       }
     },
     {
       "file": "screenshots/real-06-diag.png",
       "activity": "org.itv.diag/.DiagActivity",
       "expect_package": "org.itv.diag",
-      "size": 217650,
+      "size": 254795,
       "blank": false,
       "stats": {
-        "non_dark": 0.1153,
-        "colors": 103
+        "non_dark": 0.0659,
+        "colors": 71
       }
     },
     {
       "file": "screenshots/real-07-maintainer.png",
       "activity": "org.itv.maintainer/.MainActivity",
       "expect_package": "org.itv.maintainer",
-      "size": 228369,
+      "size": 249382,
       "blank": false,
       "stats": {
-        "non_dark": 0.1164,
-        "colors": 110
-      }
-    },
-    {
-      "file": "screenshots/real-08-setup.png",
-      "activity": "org.itv.setup/.SetupActivity",
-      "expect_package": "org.itv.setup",
-      "size": 128685,
-      "blank": false,
-      "stats": {
-        "non_dark": 0.0855,
-        "colors": 102
+        "non_dark": 0.0482,
+        "colors": 65
       }
     }
   ],
   "emulator_cmd": "/home/runner/work/ITV/ITV/.sdk/emulator/emulator -avd itv_ci -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 -wipe-data",
-  "boot_seconds": 32.9,
+  "boot_seconds": 32.7,
   "home_focus": [
-    "FrameLayout:升级"
+    "FrameLayout:商店"
   ],
-  "home_focus_dump": "UI hierchary dumped to: /sdcard/itv_focus.xml",
+  "pulled_exports": [
+    {
+      "name": "itv_diag_20261224_232923.zip",
+      "entries": [
+        "itv_probe.json",
+        "logs.txt",
+        "perf.json",
+        "info.txt",
+        "README.txt"
+      ],
+      "bytes": 2148
+    },
+    {
+      "name": "itv_diag_20261224_233004.zip",
+      "entries": [
+        "itv_probe.json",
+        "logs.txt",
+        "info.txt"
+      ],
+      "bytes": 1336
+    }
+  ],
   "device": {
     "fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:9/PSR1.180720.012/4923214:userdebug/test-keys",
     "abi": "x86_64",
     "model": "Android SDK built for x86_64"
   },
   "ok": true,
-  "finished_at": "2026-12-24T22:14:46Z"
+  "finished_at": "2026-12-24T23:30:10Z"
 }
