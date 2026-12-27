@@ -79,8 +79,8 @@ public final class RemapActivity extends Activity {
         page.add(group);
 
         SettingsGroup resetGroup = new SettingsGroup(this, "重置");
-        SettingRow reset = new SettingRow(this, "恢复默认映射", "清除全部自定义按键。", "",
-                new View.OnClickListener() {
+        SettingRow reset = new SettingRow(this, "恢复默认映射", "清除全部自定义按键。");
+        reset.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         ItvRuntime.get().prefs().edit().putString(ItvRuntime.KEY_KEYMAP, "").apply();

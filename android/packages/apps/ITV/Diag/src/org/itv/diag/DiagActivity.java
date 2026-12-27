@@ -170,7 +170,8 @@ public final class DiagActivity extends Activity {
         page.addBlock(body, 18);
 
         SettingsGroup group = new SettingsGroup(this, null);
-        SettingRow back = new SettingRow(this, "返回", "回到诊断概览。", "", new View.OnClickListener() {
+        SettingRow back = new SettingRow(this, "返回", "回到诊断概览。");
+        back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showingJson = false;
