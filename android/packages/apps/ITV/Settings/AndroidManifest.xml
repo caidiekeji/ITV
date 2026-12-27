@@ -31,13 +31,13 @@
         <activity
             android:name=".SectionActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="landscape">
         </activity>
         <activity
             android:name=".RemapActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="landscape">
         </activity>
 
