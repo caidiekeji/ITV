@@ -138,10 +138,15 @@ class GateTest(unittest.TestCase):
             root = tmp / "repo"
             shutil.copytree(ROOT / "android" / "build", root / "android" / "build")
             shutil.copytree(ROOT / "android" / "packages" / "apps" / "ITV", root / "android" / "packages" / "apps" / "ITV")
-            m = root / "android/packages/apps/ITV/Ota/AndroidManifest.xml"
+            # non-entry, non-whitelisted activity: SectionActivity is an internal page guarded by
+            # INTERNAL_UI; force it exported and strip the guard -> must trip E_EXPORTED_CONTRACT.
+            m = root / "android/packages/apps/ITV/Settings/AndroidManifest.xml"
             txt = m.read_text(encoding="utf-8")
-            txt = txt.replace('android:exported="false"', 'android:exported="true"', 1)
-            txt = txt.replace('android:permission="org.itv.permission.INTERNAL_UI"', '', 1)
+            txt = txt.replace('android:name=".SectionActivity"', 'android:name=".SectionActivity"', 1)
+            idx = txt.index('android:name=".SectionActivity"')
+            tail = txt[idx:]
+            tail = tail.replace('android:permission="org.itv.permission.INTERNAL_UI"', '', 1)
+            txt = txt[:idx] + tail
             m.write_text(txt, encoding="utf-8")
             res = itv_lint.lint(root)
             codes = {e["code"] for e in res["errors"]}

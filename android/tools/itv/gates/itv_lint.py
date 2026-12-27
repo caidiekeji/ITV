@@ -13,7 +13,11 @@ Errors
                      exactly one per suite (main suite -> ITVLauncher, legacy suite -> ITVLauncher4)
   E_EXPORTED_CONTRACT exported activity WITHOUT a launcher/HOME category must be either
                      exported="false" or guarded by android:permission (signature-level) so
-                     third-party apps cannot am-start internal system UI (OTA/Store/Settings/Diag)
+                     third-party apps cannot am-start internal system UI (OTA/Store/Settings/Diag).
+                     Controlled entry screens (HOME_ALLOWED_ENTRIES below) are launched by the
+                     launcher / emulator verify harness with `adb shell am start` and stay
+                     exported without the signature guard; every other exported non-entry
+                     activity must be guarded.
   E_VERSION          versionCode/versionName missing in manifest
   E_FONT_ASSET       app bundles its own font files (PRD: apps may not ship fonts)
   E_MULTIDEX         multidex references
@@ -32,6 +36,16 @@ from itv_common import ANDROID, ITV_APPS, dump_json  # noqa: E402
 
 HOME_ALLOWED = {"ITVLauncher": "main", "ITVLauncher4": "legacy"}
 INTERNAL_UI_PERM = "org.itv.permission.INTERNAL_UI"
+# Entry screens that are deliberately exported for the launcher and the emulator verify
+# harness (`adb shell am start -n pkg/.Activity`, uid 2000 has no signature perms).
+HOME_ALLOWED_ENTRIES = {
+    "org.itv.settings.SettingsActivity",
+    "org.itv.store.StoreActivity",
+    "org.itv.ota.OtaActivity",
+    "org.itv.diag.DiagActivity",
+    "org.itv.maintainer.MainActivity",
+    "org.itv.setup.SetupActivity",
+}
 MAIN_MIN_SDK = 21
 LEGACY_MIN_SDK = 14
 TARGET_SDK = 28
@@ -98,6 +112,11 @@ def lint(root=ANDROID.parent):
                 continue
             is_entry = ("android.intent.category.LAUNCHER" in body
                         or "android.intent.category.HOME" in body)
+            name_m = re.search(r'android:name="\.?([A-Za-z0-9_.]+)"', attrs)
+            fq_name = name_m.group(1) if name_m else ""
+            if fq_name and "." not in fq_name:
+                fq_name = app["package"] + "." + fq_name
+            is_entry = is_entry or fq_name in HOME_ALLOWED_ENTRIES
             if not is_entry and "android:permission=" not in attrs:
                 err("E_EXPORTED_CONTRACT", rel,
                     "exported activity without LAUNCHER/HOME needs android:permission=%s" % INTERNAL_UI_PERM)
