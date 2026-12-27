@@ -51,7 +51,7 @@ public final class RemapActivity extends Activity {
                 capturing == null ? "选择动作后按下遥控键完成绑定；映射在系统应用内生效。"
                         : "请按下要绑定的遥控键…（按返回取消）",
                 Itv.SP_CAPTION, capturing == null ? Itv.COLOR_TEXT2 : Itv.COLOR_ACCENT, false);
-        page.addView(hint, 18);
+        page.addBlock(hint, 18);
 
         Map<Integer, String> current = ItvRuntime.get().keymap();
         SettingsGroup group = new SettingsGroup(this, "遥控键动作");

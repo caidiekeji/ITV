@@ -200,8 +200,8 @@ public final class SettingsPage extends LinearLayout {
         return this;
     }
 
-    /** Adds a plain view (text, artwork, custom block) to the scrollable column. */
-    public SettingsPage addView(View v, int bottomGapDp) {
+    /** Adds a plain content block (text, artwork, ...) to the scrollable column with bottom gap. */
+    public SettingsPage addBlock(View v, int bottomGapDp) {
         Itv.addSpaced(content, v, bottomGapDp);
         return this;
     }

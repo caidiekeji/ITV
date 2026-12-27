@@ -163,11 +163,11 @@ public final class DiagActivity extends Activity {
     private void renderJson(Probe p) {
         TextView title = Itv.text(this, "itv_probe.json", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
         title.setIncludeFontPadding(false);
-        page.addView(title, 12);
+        page.addBlock(title, 12);
         TextView body = Itv.text(this, prettyProbe(p), Itv.SP_BODY, Itv.COLOR_TEXT2, false);
         body.setTextIsSelectable(true);
         body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Itv.SP_SMALL);
-        page.addView(body, 18);
+        page.addBlock(body, 18);
 
         SettingsGroup group = new SettingsGroup(this, null);
         SettingRow back = new SettingRow(this, "返回", "回到诊断概览。", "", new View.OnClickListener() {
