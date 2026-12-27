@@ -115,8 +115,8 @@ class ContainerTest(unittest.TestCase):
             "android.permission.INSTALL_PACKAGES", "android.permission.REBOOT",
             "android.permission.WAKE_LOCK", "android.permission.PACKAGE_USAGE_STATS"])
         self.assertEqual(filtered, ["android.permission.INSTALL_PACKAGES",
-                                    "android.permission.REBOOT",
                                     "android.permission.PACKAGE_USAGE_STATS",
+                                    "android.permission.REBOOT",
                                     "android.permission.WRITE_SECURE_SETTINGS"])
         self.assertIn("com.android.calculator2", itv_image.FR13_REMOVE_PKGS)
         self.assertNotIn("com.android.settings", itv_image.FR13_REMOVE_PKGS)
