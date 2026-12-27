@@ -151,38 +151,38 @@ final class StoreCrypto {
                 if (contentLen > 0 && contentLen > maxBytes) {
                     throw new IOException("下载文件超过大小上限");
                 }
-                if (pinSha256 != null && !pinSha256.isEmpty()) {
-                    java.security.cert.Certificate[] chain = conn.getServerCertificates();
-                    if (chain == null || chain.length == 0
-                            || !pinSha256.equalsIgnoreCase(sha256Hex(chain[0].getPublicKey().getEncoded()))) {
-                        throw new IOException("证书固定校验失败");
-                    }
+                // Pin check runs per hop: a redirect that leaves the pinned host must fail before any bytes are read.
+                if (!pinMatches(conn, pinSha256)) {
+                    throw new IOException("证书固定校验失败");
                 }
                 File parent = target.getParentFile();
                 if (parent != null && !parent.exists()) {
                     parent.mkdirs();
                 }
                 InputStream in = conn.getInputStream();
-                FileOutputStream out = new FileOutputStream(target);
                 try {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    long total = 0;
-                    while ((n = in.read(buf)) > 0) {
-                        total += n;
-                        if (total > maxBytes) {
-                            throw new IOException("下载文件超过大小上限，已中止");
+                    FileOutputStream out = new FileOutputStream(target);
+                    try {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        long total = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            total += n;
+                            if (total > maxBytes) {
+                                throw new IOException("下载文件超过大小上限，已中止");
+                            }
+                            out.write(buf, 0, n);
                         }
-                        out.write(buf, 0, n);
+                        out.flush();
+                    } finally {
+                        out.close();
                     }
-                    out.flush();
                     return target;
                 } catch (IOException e) {
                     target.delete();
                     throw e;
                 } finally {
-                    try { out.close(); } catch (IOException ignored) { }
-                    try { in.close(); } catch (IOException ignored) { }
+                    in.close();
                 }
             } finally {
                 conn.disconnect();
@@ -192,5 +192,36 @@ final class StoreCrypto {
 
     static boolean hostAllowed(String host, List<String> allowed) {
         return StorePolicy.hostAllowed(host, allowed);
+    }
+
+    /**
+     * Pin matches when the leaf SubjectPublicKeyInfo SHA-256 equals one of the comma-separated
+     * pins (primary plus an offline backup key, per Android network-security-config guidance).
+     * Empty pin list means the signed catalog did not enable pinning; host whitelist still applies.
+     */
+    static boolean pinMatches(HttpsURLConnection conn, String pinSha256) throws IOException {
+        String[] pins = pinSha256 == null ? new String[0] : pinSha256.split(",");
+        boolean any = false;
+        for (String p : pins) {
+            if (p.trim().length() > 0) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return true;
+        }
+        java.security.cert.Certificate[] chain = conn.getServerCertificates();
+        if (chain == null || chain.length == 0) {
+            return false;
+        }
+        String leaf = sha256Hex(chain[0].getPublicKey().getEncoded());
+        for (String p : pins) {
+            String want = p.trim();
+            if (want.length() > 0 && want.equalsIgnoreCase(leaf)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

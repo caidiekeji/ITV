@@ -6,10 +6,10 @@
     "download.videolan.org",
     "mirrors.kodi.tv",
     "buildbot.libretro.com",
-    "f-droid.org",
     "*.f-droid.org",
     "release-assets.githubusercontent.com",
     "mirror.karneval.cz"
   ],
+  "tls_pin_attested": false,
   "tls_pin_sha256": ""
 }

@@ -227,13 +227,15 @@ FR13_REMOVE_PKGS = {
     "com.svox.pico", "com.android.camera", "com.android.camera2", "com.android.gallery",
     "com.android.gallery3d", "com.android.music", "com.android.soundrecorder",
     "com.android.deskclock", "com.android.contacts", "com.android.dialer",
-    "com.android.managedprovisioning", "com.android.sdksetup",
+    "com.android.managedprovisioning",
 }
+# SdkSetup is the AOSP first-boot provisioner (writes device_provisioned/user_setup_complete);
+# deleting it leaves HOME intercepted by "user setup is in progress" (see docs/image.md).
 
 FR13_REMOVE_DIRS = {
     "Calculator", "Calculator2", "Calendar", "Email", "Browser", "PrintSpooler", "PicoTts",
     "Camera", "Camera2", "Gallery", "Gallery2", "Gallery3D", "Music", "SoundRecorder",
-    "DeskClock", "Contacts", "Dialer", "ManagedProvisioning", "SdkSetup",
+    "DeskClock", "Contacts", "Dialer", "ManagedProvisioning",
 }
 
 # Signature|privileged permissions on API 28 that ITV privileged APKs are allowed to hold.
@@ -243,6 +245,9 @@ PRIVAPP_ALLOWED = {
     "android.permission.INSTALL_PACKAGES", "android.permission.DELETE_PACKAGES",
     "android.permission.WRITE_SECURE_SETTINGS", "android.permission.REBOOT",
     "android.permission.RECOVERY", "android.permission.CHANGE_CONFIGURATION",
+    # Launcher's 常用应用 ranking (UsageStatsManager); signature|privileged, so API 28 audits
+    # reject the install unless it is allowlisted here.
+    "android.permission.PACKAGE_USAGE_STATS",
 }
 
 

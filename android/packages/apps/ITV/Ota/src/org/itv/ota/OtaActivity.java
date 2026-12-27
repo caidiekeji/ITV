@@ -10,8 +10,6 @@ import android.os.Environment;
 import android.os.RecoverySystem;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 
 import org.itv.capability.Capability;
 import org.itv.capability.Result;
@@ -19,6 +17,8 @@ import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 import org.itv.ui.StateView;
 
 import java.io.ByteArrayOutputStream;
@@ -89,26 +89,24 @@ public final class OtaActivity extends Activity {
         if (busy) {
             return;
         }
-        ScrollView sv = new ScrollView(this);
-        Itv.ambient(sv);
-        LinearLayout col = SettingRow.container(this);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        SettingsPage page = new SettingsPage(this, "upgrade", "系统更新", Itv.TONE_BLUE,
+                "先校验签名、完整性、防降级索引与补丁日期，再由你确认安装。");
 
-        col.addView(Itv.titleRow(this, "upgrade", "系统更新"));
-        SettingRow.addSpaced(col, info("当前系统版本", currentVersionText()), 8);
-        SettingRow.addSpaced(col, info("防降级保护索引", String.valueOf(currentRollback())), 8);
-        SettingRow.addSpaced(col, info("安全补丁", currentPatchDate()), 8);
+        SettingsGroup infoGroup = new SettingsGroup(this, "版本信息");
+        infoRow(infoGroup, "当前系统版本", currentVersionText());
+        infoRow(infoGroup, "防降级保护索引", String.valueOf(currentRollback()));
+        infoRow(infoGroup, "安全补丁", currentPatchDate());
         if (!lastResult.isEmpty()) {
-            SettingRow.addSpaced(col, info(lastOk ? "校验 / 安装结果" : "提示", lastResult), 8);
+            infoRow(infoGroup, lastOk ? "校验 / 安装结果" : "提示", lastResult);
         }
+        page.add(infoGroup);
 
         SettingRow firstRow = null;
         if (verifiedPkg != null && verifiedManifest != null) {
-            SettingRow install = new SettingRow(this, "upgrade", "确认安装升级包 v" + verifiedManifest.versionName,
-                    "已通过签名、完整性、防降级与补丁日期校验");
-            install.fullWidth();
+            SettingsGroup installGroup = new SettingsGroup(this, "待安装");
+            SettingRow install = new SettingRow(this, Itv.TONE_BLUE, "upgrade",
+                    "确认安装升级包 v" + verifiedManifest.versionName,
+                    "已通过签名、完整性、防降级与补丁日期校验。");
             install.setTag("row-confirm-install");
             install.setValue(verifiedManifest.payload.size() + " 个组件 · 按 OK 安装");
             install.setOnClickListener(new View.OnClickListener() {
@@ -117,29 +115,35 @@ public final class OtaActivity extends Activity {
                     startInstall();
                 }
             });
-            SettingRow.addSpaced(col, install, 12);
+            installGroup.add(install);
+            page.add(installGroup);
             firstRow = install;
         }
 
-        for (final File f : localPackages) {
-            SettingRow row = new SettingRow(this, "inbox", f.getName(), "本机存储 · " + (f.length() / 1024) + " KB");
-            row.fullWidth();
-            row.setTag("ota-cand-" + f.getName());
-            row.setValue("按 OK 校验");
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    verifyLocalFile(f);
+        if (!localPackages.isEmpty()) {
+            SettingsGroup pkgGroup = new SettingsGroup(this, "本机升级包");
+            for (final File f : localPackages) {
+                SettingRow row = new SettingRow(this, Itv.TONE_TEAL, "inbox", f.getName(),
+                        "本机存储 · " + (f.length() / 1024) + " KB");
+                row.setTag("ota-cand-" + f.getName());
+                row.setValue("按 OK 校验");
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        verifyLocalFile(f);
+                    }
+                });
+                pkgGroup.add(row);
+                if (firstRow == null) {
+                    firstRow = row;
                 }
-            });
-            SettingRow.addSpaced(col, row, 10);
-            if (firstRow == null) {
-                firstRow = row;
             }
+            page.add(pkgGroup);
         }
 
-        SettingRow pick = new SettingRow(this, "download", "从文件夹选择升级包", "支持选择 Download 目录中的 itv_ota zip 包");
-        pick.fullWidth();
+        SettingsGroup toolsGroup = new SettingsGroup(this, "工具");
+        SettingRow pick = new SettingRow(this, Itv.TONE_BLUE, "download", "从文件夹选择升级包",
+                "支持选择 Download 目录中的 itv_ota zip 包。");
         pick.setTag("row-pick-ota");
         pick.setValue(localPackages.isEmpty() ? "浏览存储…" : "");
         pick.setOnClickListener(new View.OnClickListener() {
@@ -157,10 +161,10 @@ public final class OtaActivity extends Activity {
                 }
             }
         });
-        SettingRow.addSpaced(col, pick, 10);
+        toolsGroup.add(pick);
 
-        SettingRow export = new SettingRow(this, "inbox", "导出升级日志", "保存校验与安装记录到共享目录供售后提取");
-        export.fullWidth();
+        SettingRow export = new SettingRow(this, Itv.TONE_PURPLE, "inbox", "导出升级日志",
+                "保存校验与安装记录到共享目录供售后提取。");
         export.setTag("row-export-ota-log");
         export.setValue("导出");
         export.setOnClickListener(new View.OnClickListener() {
@@ -169,20 +173,26 @@ public final class OtaActivity extends Activity {
                 exportLog();
             }
         });
-        SettingRow.addSpaced(col, export, 10);
+        toolsGroup.add(export);
+        page.add(toolsGroup);
 
-        state.showReady(sv);
+        state.showReady(page);
         if (requestFocus && firstRow != null) {
-            firstRow.requestFocus();
+            final SettingRow target = firstRow;
+            target.post(new Runnable() {
+                @Override
+                public void run() {
+                    target.requestFocus();
+                }
+            });
         }
     }
 
-    private SettingRow info(String title, String value) {
+    private void infoRow(SettingsGroup group, String title, String value) {
         SettingRow row = new SettingRow(this, title, null);
-        row.fullWidth();
         row.setValue(value);
-        row.setFocusable(false);
-        return row;
+        row.setStatic(true);
+        group.add(row);
     }
 
     private String currentVersionText() {

@@ -51,10 +51,12 @@ class IconSystemTest(unittest.TestCase):
         patterns = [
             re.compile(r'PathIcons\.view\([^,]+,\s*"([a-z0-9-]+)"'),
             re.compile(r'Itv\.titleRow\([^,]+,\s*"([a-z0-9-]+)"'),
-            re.compile(r'new SettingTile\([^,]+,\s*"([a-z0-9-]+)"'),
-            re.compile(r'new SettingRow\([^,]+,\s*"([a-z0-9-]+)"'),
-            re.compile(r'addRow\("([a-z0-9-]+)"'),
-            re.compile(r'setIcon\("([a-z0-9-]+)"\)'),
+            re.compile(r'new SettingsPage\([^,]+,\s*"([a-z0-9-]+)"'),
+            re.compile(r'new SettingRow\([^,]+,\s*Itv\.TONE_[A-Z_]+,\s*"([a-z0-9-]+)"'),
+            re.compile(r'Itv\.glyphTile\([^,]+,\s*"([a-z0-9-]+)"'),
+            re.compile(r'new IconView\([^,]+,\s*"([a-z0-9-]+)"'),
+            re.compile(r'case "org\.itv\.[a-z]+": return "([a-z0-9-]+)"'),
+            re.compile(r'\{"[a-z0-9-]+",\s*"[^"]*",\s*"([a-z0-9-]+)"\}'),
         ]
         used = set()
         for jf in APPS_ROOT.rglob("*.java"):

@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""WCAG 2.x contrast checks for the ITV theme tokens (including focused states).
+"""WCAG 2.x contrast checks for the ITV design tokens (tvOS Settings language).
 
 Computed, never eyeballed: L = 0.2126R + 0.7152G + 0.0722B (sRGB linearised),
 ratio = (L1+0.05)/(L2+0.05). Colours are read straight out of Itv.java so the test cannot drift
-from the shipped tokens. Translucent glass layers are composited over the brightest pixel of the
-actual ambient backdrop (Itv.ambient() linear radial falloff on a 1920x1080 canvas). Poster and
-tvOS icon artwork are composited pixel-by-pixel (sRGB linear colour field + upper-right radial bloom
-+ bottom ink scrim) across every glyph / title / badge pixel box, unfocused and focused.
+from the shipped tokens.
+
+Surface model (Itv.java):
+  * the page backdrop is the ambient liquid-light gradient (base + three radial blobs);
+  * a list row is a 6% white "frosted pill" composited over that backdrop;
+  * the focused row is an opaque white plate (COLOR_FOCUS_PLATE) with dark labels;
+  * a glyph tile is a saturated TONE_* colour, shaded 8% towards black at the top
+    (Itv.toneTile) so the white glyph never loses contrast at any pixel;
+  * poster / tvOS icon artwork is composited pixel-by-pixel across every glyph / title / badge
+    pixel box, unfocused and focused.
 """
 import re
 import unittest
@@ -28,7 +34,27 @@ def _java_hex(name):
     return int(m.group(1), 16)
 
 
+def _java_hexes(names):
+    src = ITV_JAVA.read_text(encoding="utf-8")
+    out = {}
+    for name in names:
+        m = re.search(r"\b" + name + r"\s*=\s*0x([0-9A-Fa-f]{8})\b", src)
+        if not m:
+            raise AssertionError("constant not found in Itv.java: " + name)
+        out[name] = int(m.group(1), 16)
+    return out
+
+
 BASE = _hex_tuple(_java_hex("COLOR_BASE"))
+
+TOKENS = _java_hexes([
+    "COLOR_BASE", "COLOR_SURFACE", "COLOR_FOCUS_PLATE",
+    "COLOR_ON_PLATE", "COLOR_ON_PLATE_2", "COLOR_ON_PLATE_3", "COLOR_ERROR_ON_PLATE",
+    "COLOR_HUD", "COLOR_ROW_FILL", "COLOR_TEXT", "COLOR_TEXT2", "COLOR_TEXT3",
+    "COLOR_ACCENT", "COLOR_ERROR", "COLOR_TRACK",
+    "TONE_BLUE", "TONE_GREEN", "TONE_INDIGO", "TONE_ORANGE", "TONE_PINK",
+    "TONE_PURPLE", "TONE_TEAL", "TONE_GRAPHITE", "TONE_RED",
+])
 
 
 def _ambient_blob(name):
@@ -47,15 +73,6 @@ BLOBS = [  # (rgb, alpha, centerX, centerY, radius/max(w,h)) == Itv.ambient()
     (AMBIENT_TEAL[0], AMBIENT_TEAL[1], 0.62, 1.06, 0.66),
 ]
 
-GLASS_TOP = (*_hex_tuple(_java_hex("COLOR_GLASS_TOP")), (_java_hex("COLOR_GLASS_TOP") >> 24) / 255.0)
-GLASS_BOTTOM = (*_hex_tuple(_java_hex("COLOR_GLASS_BOTTOM")), (_java_hex("COLOR_GLASS_BOTTOM") >> 24) / 255.0)
-FOCUS_TOP = (*_hex_tuple(_java_hex("COLOR_GLASS_FOCUS_TOP")), (_java_hex("COLOR_GLASS_FOCUS_TOP") >> 24) / 255.0)
-SOFT_ALPHA = (_java_hex("COLOR_GLASS_SOFT") >> 24) / 255.0
-
-
-def _hex_tuple_from_int(v):
-    return (v >> 16 & 255, v >> 8 & 255, v & 255)
-
 
 def _load_palettes():
     src = ITV_JAVA.read_text(encoding="utf-8")
@@ -64,25 +81,19 @@ def _load_palettes():
             for m in re.findall(r"\{0xFF([0-9A-F]{6}),\s*0xFF([0-9A-F]{6}),\s*0xFF([0-9A-F]{6})\}", block)]
 
 
+def _hex_tuple_from_int(v):
+    return (v >> 16 & 255, v >> 8 & 255, v & 255)
+
+
 PALETTES = _load_palettes()  # list of (deep_rgb, mid_rgb, glow_rgb)
 
-TEXT = "#F5F5F7"
-TEXT2 = "#B6B6C4"
-TEXT_ON_FOCUS = "#E6E6F0"
-ACCENT = "#3D8BFF"
-BG = "#0B0D12"
-ERROR = "#FF5A5A"
 PURE_WHITE = (255, 255, 255)
+MIN_RATIO = 4.5
 
 
 def _lin(c):
     c = c / 255.0
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def _rgb(h):
-    h = h.lstrip("#")
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def lum(rgb):
@@ -94,10 +105,6 @@ def contrast_rgb(a, b):
     la, lb = lum(a), lum(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
-
-
-def contrast(h1, h2):
-    return contrast_rgb(_rgb(h1), _rgb(h2))
 
 
 def over(fg, alpha, bg):
@@ -127,12 +134,21 @@ def worst_ambient(w=1920, h=1080, step=12):
     return best[1]
 
 
-def glass_top(backdrop, fill=GLASS_TOP):
-    return over(fill[:3], fill[3], backdrop)
+def row_fill(backdrop):
+    """Itv.rowFill(): COLOR_ROW_FILL (6% white) over the backdrop."""
+    v = TOKENS["COLOR_ROW_FILL"]
+    return over(_hex_tuple(v), (v >> 24 & 255) / 255.0, backdrop)
 
 
-def focus_glass(backdrop):
-    return over(FOCUS_TOP[:3], FOCUS_TOP[3], backdrop)
+def hud(backdrop):
+    """Itv.hud(): COLOR_HUD (95% opaque dark) over the backdrop."""
+    v = TOKENS["COLOR_HUD"]
+    return over(_hex_tuple(v), (v >> 24 & 255) / 255.0, backdrop)
+
+
+def tone_tile(tone):
+    """Itv.toneTile(): TOP_BOTTOM gradient, top 8% towards black, bottom = the tone itself."""
+    return tuple(c * 0.92 for c in tone)
 
 
 def poster_pixel(x, y, pal, w=256, h=144):
@@ -149,33 +165,65 @@ def poster_pixel(x, y, pal, w=256, h=144):
 
 class ContrastTest(unittest.TestCase):
     def test_ambient_backdrop(self):
+        """Labels that sit directly on the page backdrop (group headers, page descriptions)."""
         amb = worst_ambient()
-        self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), amb), 4.5, "TEXT on ambient %s" % (amb,))
-        self.assertGreaterEqual(contrast_rgb(_rgb(TEXT2), amb), 4.5, "TEXT2 on ambient %s" % (amb,))
-        self.assertGreaterEqual(contrast_rgb(_rgb(ERROR), amb), 4.5, "ERROR on ambient %s" % (amb,))
+        for name in ("COLOR_TEXT", "COLOR_TEXT2", "COLOR_TEXT3", "COLOR_ERROR"):
+            c = contrast_rgb(_hex_tuple(TOKENS[name]), amb)
+            self.assertGreaterEqual(c, MIN_RATIO, "%s on ambient %s = %.2f" % (name, amb, c))
         self.assertEqual(len(PALETTES), 7, "Itv.PALETTES must expose the 7 curated palettes")
 
-    def test_static_glass_surface(self):
+    def test_row_pill_surface(self):
+        """Unfocused list rows: 6% white pill over the backdrop must keep every label readable."""
         amb = worst_ambient()
-        top = glass_top(amb, GLASS_TOP)
-        bottom = glass_top(amb, GLASS_BOTTOM)
-        for g in (top, bottom):
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), g), 4.5, "TEXT on glass %s" % (g,))
-            self.assertGreaterEqual(contrast_rgb(_rgb(TEXT2), g), 4.5, "TEXT2 on glass %s" % (g,))
-        well = over((0, 0, 0), SOFT_ALPHA, top)
-        self.assertGreaterEqual(contrast_rgb(_rgb(ACCENT), well), 3.0, "accent glyph on well %s" % (well,))
+        pill = row_fill(amb)
+        for name in ("COLOR_TEXT", "COLOR_TEXT2", "COLOR_TEXT3", "COLOR_ERROR"):
+            c = contrast_rgb(_hex_tuple(TOKENS[name]), pill)
+            self.assertGreaterEqual(c, MIN_RATIO, "%s on row pill %s = %.2f" % (name, pill, c))
+        # the chevron / caption grey must stay at 4.5:1 as well
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_TEXT2"]), pill), MIN_RATIO)
 
-    def test_focused_glass_surface(self):
+    def test_focus_plate_surface(self):
+        """The focused row is an opaque white plate with dark labels (tvOS highlight)."""
+        plate = _hex_tuple(TOKENS["COLOR_FOCUS_PLATE"])
+        for name in ("COLOR_ON_PLATE", "COLOR_ON_PLATE_2", "COLOR_ON_PLATE_3", "COLOR_ERROR_ON_PLATE"):
+            c = contrast_rgb(_hex_tuple(TOKENS[name]), plate)
+            self.assertGreaterEqual(c, MIN_RATIO, "%s on focus plate = %.2f" % (name, c))
+        # the destructive red on white: the system red would drop below 4.5:1, hence the token
+        self.assertLess(contrast_rgb(_hex_tuple(TOKENS["COLOR_ERROR"]), plate), MIN_RATIO)
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_ERROR_ON_PLATE"]), plate), MIN_RATIO)
+
+    def test_card_and_hud_surfaces(self):
         amb = worst_ambient()
-        fg = focus_glass(amb)
-        self.assertGreaterEqual(contrast_rgb(_rgb(TEXT), fg), 4.5, "TEXT on focus %s" % (fg,))
-        self.assertGreaterEqual(contrast_rgb(_rgb(TEXT_ON_FOCUS), fg), 4.5, "TEXT_ON_FOCUS %s" % (fg,))
-        self.assertGreaterEqual(contrast_rgb(PURE_WHITE, _rgb(ACCENT)), 3.0)
-        self.assertGreaterEqual(contrast(BG, ACCENT), 4.5)
-        self.assertGreaterEqual(contrast(BG, "#FFFFFF"), 4.5)
+        for name in ("COLOR_SURFACE",):
+            surface = _hex_tuple(TOKENS[name])
+            for text in ("COLOR_TEXT", "COLOR_TEXT2", "COLOR_TEXT3"):
+                c = contrast_rgb(_hex_tuple(TOKENS[text]), surface)
+                self.assertGreaterEqual(c, MIN_RATIO, "%s on %s = %.2f" % (text, name, c))
+        panel = hud(amb)
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_TEXT"]), panel), MIN_RATIO)
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_TEXT2"]), panel), MIN_RATIO)
+
+    def test_accent_and_status_colours(self):
+        base = BASE
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_ACCENT"]), base), MIN_RATIO)
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_ERROR"]), base), MIN_RATIO)
+        # the accent fill carries a DARK label (Itv.StateView retry button): white on #0A84FF
+        # would only reach 3.6:1, so the accent is never used as a white-on-fill surface.
+        self.assertGreaterEqual(contrast_rgb(_hex_tuple(TOKENS["COLOR_BASE"]),
+                                             _hex_tuple(TOKENS["COLOR_ACCENT"])), MIN_RATIO)
+
+    def test_glyph_tile_tones(self):
+        """Every TONE_* squircle carries a white glyph: the shaded top must stay >= 4.5:1."""
+        for name, value in sorted(TOKENS.items()):
+            if not name.startswith("TONE_"):
+                continue
+            tone = _hex_tuple(value)
+            worst = min(contrast_rgb(PURE_WHITE, tone),
+                        contrast_rgb(PURE_WHITE, tone_tile(tone)))
+            self.assertGreaterEqual(worst, MIN_RATIO, "%s white glyph = %.2f" % (name, worst))
 
     def test_poster_artwork_regions(self):
-        """Every pixel of the 48dp glyph box (24..72, 28..80) >= 3:1 (assert 4.5), every pixel of
+        """Every pixel of the 48dp glyph box (24..72, 28..80) >= 4.5:1, every pixel of
         the bottom-left title box (22..234, 100..132) >= 4.5:1, optional Store badge pill >= 4.5:1.
         Also checks focused-state contrast is identical (posterArt fill does not change on focus)."""
         for i, pal in enumerate(PALETTES):

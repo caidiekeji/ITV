@@ -1,14 +1,13 @@
 {
   "schema": 1,
   "key_id": "itv-store-test-1",
-  "generated_at": "2026-12-24T22:34:54Z",
+  "generated_at": "2026-12-25T21:42:13Z",
   "cdn_hosts": [
     "github.com",
     "objects.githubusercontent.com",
     "download.videolan.org",
     "mirrors.kodi.tv",
     "buildbot.libretro.com",
-    "f-droid.org",
     "*.f-droid.org",
     "release-assets.githubusercontent.com",
     "mirror.karneval.cz"

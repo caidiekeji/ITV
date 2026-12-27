@@ -81,6 +81,21 @@ class StoreTest(unittest.TestCase):
         self.assertFalse(itv_store_verify.host_allowed("f-droid.org.evil.com", hosts))
         self.assertFalse(itv_store_verify.host_allowed("example.com", hosts))
 
+    def test_cdn_rules_have_no_bare_duplicate_of_wildcard(self):
+        cdn = json.loads((STORE / "cdn.json").read_text(encoding="utf-8"))
+        rules = cdn["cdn_hosts"]
+        for r in rules:
+            if r.startswith("*."):
+                self.assertNotIn(r[2:], rules,
+                                 "cdn.json must not list both a bare host and its *. wildcard: %s" % r)
+
+    def test_store_pack_refuses_in_repo_key(self):
+        r = subprocess.run([sys.executable, str(TOOLS / "store" / "itv_store_pack.py"),
+                            "--key", str(KEYS / "itv_store_private.pem")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("in-repo", r.stdout)
+
     def test_verify_cli_marks_entry(self):
         launcher = APK_DIR / "ITVLauncher.apk"
         if not launcher.is_file():
@@ -116,6 +131,22 @@ class GateTest(unittest.TestCase):
         res = itv_lint.lint(ROOT)
         self.assertTrue(res["ok"], res["errors"][:5])
         self.assertEqual(res["checked"], 11)
+
+    def test_lint_detects_unguarded_exported_activity(self):
+        tmp = Path(tempfile.mkdtemp(prefix="itv_lint_exp_"))
+        try:
+            root = tmp / "repo"
+            shutil.copytree(ROOT / "android" / "build", root / "android" / "build")
+            shutil.copytree(ROOT / "android" / "packages" / "apps" / "ITV", root / "android" / "packages" / "apps" / "ITV")
+            m = root / "android/packages/apps/ITV/Ota/AndroidManifest.xml"
+            m.write_text(m.read_text(encoding="utf-8").replace(
+                'android:exported="false"', 'android:exported="true"', 1), encoding="utf-8")
+            res = itv_lint.lint(root)
+            codes = {e["code"] for e in res["errors"]}
+            self.assertFalse(res["ok"])
+            self.assertIn("E_EXPORTED_CONTRACT", codes)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_lint_detects_violations(self):
         tmp = Path(tempfile.mkdtemp(prefix="itv_lint_test_"))
@@ -278,6 +309,18 @@ class MiscToolsTest(unittest.TestCase):
             itv_flash.plan(route, "A", str(img))
         with self.assertRaises(ValueError):
             itv_flash.plan(route, "B", str(self.tmp / "missing.img"))
+        # command fragmentation in generated adb/fastboot steps is refused
+        with self.assertRaises(ValueError):
+            itv_flash.plan(route, "B", str(img), "system", "a;curl x")
+        with self.assertRaises(ValueError):
+            itv_flash.plan(route, "B", str(img) + "`id`", "system", "s905x4")
+        with self.assertRaises(ValueError):
+            itv_flash.plan(route, "B", str(img), "system;id", "s905x4")
+        # normal paths (with spaces in the image path) still produce a plan
+        spaced = self.tmp / "itv s905x4 system.img"
+        spaced.write_bytes(b"x" * 10)
+        ok = itv_flash.plan(route, "B", str(spaced), "system", "s905x4")
+        self.assertIn("fastboot flash system ", ok["steps"][2]["cmd"])
 
     def test_bringup_unknown_soc_skeleton(self):
         root = self.tmp / "repo"

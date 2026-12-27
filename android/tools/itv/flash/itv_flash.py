@@ -15,11 +15,19 @@ Usage:
 """
 import argparse
 import json
+import re
+import shlex
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from itv_common import dump_json, sha256_file  # noqa: E402
+
+# Values that end up inside generated adb/fastboot commands or --script output.
+PARTITION_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+SOC_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+# Build artifacts may live under paths with spaces; only reject command metacharacters.
+IMAGE_BAD_RE = re.compile(r"[`$;&|()<>!*?\n\r]")
 
 VENDOR_TOOLS = {
     "Amlogic": "Amlogic USB Burning Tool（需原厂整包 img；单分区可用 fastboot flash system）",
@@ -32,6 +40,12 @@ LANE_A_NEEDS = "SD 卡启动镜像（boot.ini / 引导脚本由 BSP 生成，本
 
 
 def plan(route, lane, image, partition="system", soc=None):
+    if partition is not None and partition != "" and not PARTITION_RE.match(partition):
+        raise ValueError("invalid partition name: %r" % (partition,))
+    if soc is not None and soc != "" and not SOC_RE.match(soc):
+        raise ValueError("invalid soc name: %r" % (soc,))
+    if image and IMAGE_BAD_RE.search(image):
+        raise ValueError("invalid image path: %r" % (image,))
     lanes = (route or {}).get("lanes", {})
     info = lanes.get(lane)
     if not info or not info.get("available"):
@@ -46,20 +60,22 @@ def plan(route, lane, image, partition="system", soc=None):
     steps = []
     if lane in ("B", "D"):
         sha = sha256_file(img)
+        qpart = shlex.quote(partition)
+        qimg = shlex.quote(str(img))
         steps += [
-            {"step": "backup", "cmd": "adb shell 'dd if=/dev/block/by-name/%s of=/sdcard/stock_%s.img' && adb pull /sdcard/stock_%s.img" % (partition, partition, partition),
+            {"step": "backup", "cmd": "adb shell 'dd if=/dev/block/by-name/%s of=/sdcard/stock_%s.img' && adb pull /sdcard/stock_%s.img" % (qpart, qpart, qpart),
              "why": "刷前备份原分区，保证可回滚"},
-            {"step": "verify", "cmd": "adb shell 'sha256sum /dev/block/by-name/%s'  # 与 restore_stock.json 对照" % partition,
+            {"step": "verify", "cmd": "adb shell 'sha256sum /dev/block/by-name/%s'  # 与 restore_stock.json 对照" % qpart,
              "why": "确认目标分区与设备型号一致"},
-            {"step": "flash", "cmd": "adb reboot bootloader && fastboot flash %s %s && fastboot reboot" % (partition, img),
+            {"step": "flash", "cmd": "adb reboot bootloader && fastboot flash %s %s && fastboot reboot" % (qpart, qimg),
              "why": "只刷 %s 分区；boot/recovery/vendor 不改动" % partition},
         ]
-        restore = {"step": "restore", "cmd": "fastboot flash %s stock_%s.img" % (partition, partition),
+        restore = {"step": "restore", "cmd": "fastboot flash %s stock_%s.img" % (shlex.quote(partition), partition),
                    "why": "救砖/还原：刷回备份的原厂镜像；或用厂商 USB 强刷原厂整包"}
     elif lane == "A":
         sha = sha256_file(img) if img.is_file() else ""
         steps += [
-            {"step": "write_card", "cmd": "dd if=%s of=/dev/sdX bs=4M conv=fsync status=progress" % img,
+            {"step": "write_card", "cmd": "dd if=%s of=/dev/sdX bs=4M conv=fsync status=progress" % shlex.quote(str(img)),
              "why": LANE_A_NEEDS + "；/dev/sdX 必须替换为实际读卡器设备，拔卡即回原厂系统"},
         ]
         restore = {"step": "restore", "cmd": "拔掉 SD 卡/启动 U 盘后重启", "why": "外置启动不改内部存储，拔卡即回原厂"}

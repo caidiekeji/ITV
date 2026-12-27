@@ -14,11 +14,17 @@ Usage:
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from itv_common import ANDROID, dump_json  # noqa: E402
+
+# --soc/--vendor values become directory names and Make content, so they are restricted to
+# identifier characters; display/data values reject make/shell metacharacters.
+SOC_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+VALUE_BAD_RE = re.compile(r"[`$;&|(){}<>\n\r\"']")
 
 VENDOR_META = {
     "Amlogic": {"lower": "amlogic", "hw": ["amlogic", "meson", "g12", "gxbb", "gxl", "sm1", "sc2"],
@@ -330,6 +336,12 @@ def main():
         return
     if not args.vendor or not args.soc:
         ap.error("--vendor and --soc are required (or use --generate-all / --matrix)")
+    for label, value in (("--soc", args.soc), ("--vendor", args.vendor)):
+        if not SOC_ID_RE.match(str(value)):
+            ap.error("%s must match %s: %r" % (label, SOC_ID_RE.pattern, value))
+    for label, value in (("--display-node", args.display_node),):
+        if value and VALUE_BAD_RE.search(value):
+            ap.error("%s contains a make/shell metacharacter: %r" % (label, value))
     if args.vendor not in VENDOR_META:
         print("bringup: vendor %r not in reference matrix -> generating an unknown-vendor skeleton "
               "(channels default to E only; edit channels.json after probe)" % args.vendor, file=sys.stderr)

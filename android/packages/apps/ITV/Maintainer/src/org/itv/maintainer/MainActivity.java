@@ -5,22 +5,21 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.os.StatFs;
 import android.view.View;
-import android.widget.ScrollView;
 
 import org.itv.capability.Capability;
 import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 
 import java.io.File;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,9 +27,12 @@ import java.util.concurrent.Executors;
 /**
  * On-demand system maintenance (Settings -> System -> 系统维护, never a desktop icon).
  * No fake watchdog, no automatic recovery reboot on normal reboots, no unconditional self-check pass.
+ *
+ * <p>tvOS Settings page: hero squircle on the left, grouped pill rows on the right; the
+ * destructive reboot entry lives in its own group and is marked with the red label.
  */
 public final class MainActivity extends Activity {
-    private android.widget.LinearLayout col;
+    private SettingsPage page;
     private Osd osd;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String statusLine = "";
@@ -42,14 +44,9 @@ public final class MainActivity extends Activity {
         ItvRuntime.init(this);
         Itv.setupWindow(this);
         ItvRuntime.get().attach(this);
-        ScrollView sv = new ScrollView(this);
-        Itv.ambient(sv);
-        col = SettingRow.container(this);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
-        Itv.applyOverscan(this, sv);
+        page = new SettingsPage(this, "shield", "系统维护", Itv.TONE_ORANGE,
+                "查看存储与内存状态，按需清理缓存或导出日志。");
+        SettingsPage.install(this, page);
         osd = Osd.attach(this);
         render();
     }
@@ -61,49 +58,69 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
-        col.removeAllViews();
-        col.addView(Itv.titleRow(this, "shield", "系统维护"));
+        page.content().removeAllViews();
 
         StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
         long free = sf.getAvailableBytes();
-        addRow("内部可用空间", "数据分区剩余容量", formatMb(free / (1024 * 1024)), null);
         ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
-        addRow("可用运行内存", "空闲内存 / 总内存", formatMb(mi.availMem / (1024 * 1024)) + " / "
+
+        SettingsGroup status = new SettingsGroup(this, "状态");
+        addRow(status, "内部可用空间", "数据分区剩余容量。", formatMb(free / (1024 * 1024)), null);
+        addRow(status, "可用运行内存", "空闲内存 / 总内存。", formatMb(mi.availMem / (1024 * 1024)) + " / "
                 + formatMb(mi.totalMem / (1024 * 1024)), null);
         if (statusLine.length() > 0) {
-            addRow("操作结果", "最近一次执行结果", statusLine, null);
+            addRow(status, "操作结果", "最近一次执行结果。", statusLine, null);
         }
+        page.add(status);
 
-        SettingRow clean = addRow("清理 ITV 缓存", "删除本机 ITV 应用缓存临时文件", "立即清理", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                cleanCaches();
-            }
-        });
+        SettingsGroup actions = new SettingsGroup(this, "操作");
+        SettingRow clean = addRow(actions, "清理 ITV 缓存", "删除本机 ITV 应用缓存临时文件。", "立即清理",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        cleanCaches();
+                    }
+                });
         if (!initialFocusDone) {
             initialFocusDone = true;
-            clean.requestFocus();
+            clean.post(new Runnable() {
+                @Override
+                public void run() {
+                    clean.requestFocus();
+                }
+            });
         }
-        addRow("运行环境检查", "检查信号源服务、安装器与存储空间", "开始检查", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                runCheck();
-            }
-        });
-        addRow("导出运行日志", "脱敏设备快照 + 日志 zip，导出到共享目录", "导出", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                exportLogs();
-            }
-        });
-        addRow("重启进入 Recovery", "系统恢复模式（操作前需二次确认）", "重启", new View.OnClickListener() {
+        addRow(actions, "运行环境检查", "检查信号源服务、安装器与存储空间。", "开始检查",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        runCheck();
+                    }
+                });
+        addRow(actions, "导出运行日志", "脱敏设备快照 + 日志 zip，导出到共享目录。", "导出",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        exportLogs();
+                    }
+                });
+        page.add(actions);
+
+        SettingsGroup danger = new SettingsGroup(this, "危险操作");
+        SettingRow recovery = new SettingRow(this, Itv.TONE_RED, "shield", "重启进入 Recovery",
+                "系统恢复模式（操作前需二次确认）。");
+        recovery.setValue("重启");
+        recovery.setDestructive(true);
+        recovery.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 confirmRecovery();
             }
         });
+        danger.add(recovery);
+        page.add(danger);
     }
 
     private void runCheck() {
@@ -198,14 +215,14 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, title, subtitle);
-        row.fullWidth();
+    private SettingRow addRow(SettingsGroup group, String title, String hint, String value,
+                               View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, title, hint);
         row.setValue(value);
         if (click != null) {
             row.setOnClickListener(click);
         }
-        SettingRow.addSpaced(col, row, 10);
+        group.add(row);
         return row;
     }
 

@@ -11,6 +11,9 @@ Errors
   E_TODO             TODO / FIXME / XXX in Java
   E_HOME_COUNT       HOME category must be declared by ITVLauncher and ITVLauncher4 only,
                      exactly one per suite (main suite -> ITVLauncher, legacy suite -> ITVLauncher4)
+  E_EXPORTED_CONTRACT exported activity WITHOUT a launcher/HOME category must be either
+                     exported="false" or guarded by android:permission (signature-level) so
+                     third-party apps cannot am-start internal system UI (OTA/Store/Settings/Diag)
   E_VERSION          versionCode/versionName missing in manifest
   E_FONT_ASSET       app bundles its own font files (PRD: apps may not ship fonts)
   E_MULTIDEX         multidex references
@@ -28,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from itv_common import ANDROID, ITV_APPS, dump_json  # noqa: E402
 
 HOME_ALLOWED = {"ITVLauncher": "main", "ITVLauncher4": "legacy"}
+INTERNAL_UI_PERM = "org.itv.permission.INTERNAL_UI"
 MAIN_MIN_SDK = 21
 LEGACY_MIN_SDK = 14
 TARGET_SDK = 28
@@ -85,6 +89,18 @@ def lint(root=ANDROID.parent):
         pkg = re.search(r'package="([^"]+)"', text)
         if not pkg or pkg.group(1) != app["package"]:
             err("E_VERSION", rel, "manifest package does not match apps.json (%s)" % (pkg.group(1) if pkg else "none"))
+
+        # Exported components must be launchable entry points (LAUNCHER/HOME) or protected by a
+        # permission; otherwise any third-party app can start internal system UI via am start.
+        for act in re.finditer(r"<activity\b([^>]*)>(.*?)</activity>", text, re.S):
+            attrs, body = act.group(1), act.group(2)
+            if 'android:exported="true"' not in attrs:
+                continue
+            is_entry = ("android.intent.category.LAUNCHER" in body
+                        or "android.intent.category.HOME" in body)
+            if not is_entry and "android:permission=" not in attrs:
+                err("E_EXPORTED_CONTRACT", rel,
+                    "exported activity without LAUNCHER/HOME needs android:permission=%s" % INTERNAL_UI_PERM)
 
         # HOME intent-filter: only the two launchers, one per suite
         has_home = False

@@ -2,10 +2,12 @@
 """Pack and sign the ITV Store catalog.
 
 Reads store/apps/*.json and store/cdn.json, writes store/catalog.json (sorted, deterministic),
-signs it with keys/itv_store_private.pem (RSA-SHA256, PKCS#1 v1.5), writes store/catalog.sig
+signs it with an RSA-SHA256 (PKCS#1 v1.5) key supplied via --key, writes store/catalog.sig
 and out/store/catalog_bundle.zip (USB import format: catalog.json + catalog.sig).
 
-Usage: python3 android/tools/itv/store/itv_store_pack.py [--key keys/itv_store_private.pem]
+The signing key must live outside the repository (release keys never ship in the tree).
+
+Usage: python3 android/tools/itv/store/itv_store_pack.py --key /secure/itv_store_private.pem
        [--pub keys/itv_store_public.pem] [--out out/store]
 """
 import argparse
@@ -38,19 +40,35 @@ def load_apps():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--key", default=str(ROOT / "keys" / "itv_store_private.pem"))
+    ap.add_argument("--key", required=True, help="store-signing private key outside the repo")
     ap.add_argument("--pub", default=str(ROOT / "keys" / "itv_store_public.pem"))
     ap.add_argument("--out", default=str(ROOT / "out" / "store"))
     args = ap.parse_args()
 
+    root_resolved = ROOT.resolve()
+    key_path = Path(args.key).resolve()
+    in_repo = (key_path == root_resolved or root_resolved in key_path.parents)
+    if in_repo:
+        print("refusing to sign the store catalog with an in-repo key: %s (pass --key /secure/out/of/repo.pem)" % key_path,
+              file=sys.stderr)
+        sys.exit(1)
+    if not key_path.is_file():
+        print("store-signing key not found: %s (release keys never live in the repo)" % key_path, file=sys.stderr)
+        sys.exit(1)
+
     cdn = json.loads((STORE / "cdn.json").read_text(encoding="utf-8")) if (STORE / "cdn.json").exists() else {}
     apps = load_apps()
+    pins = cdn.get("tls_pin_sha256", "")
+    if pins and not (isinstance(pins, str) and pins.strip() and cdn.get("tls_pin_attested") is True):
+        print("tls_pin_sha256 requires tls_pin_attested=true (verified against the real CDN certificate); "
+              "refusing to sign an unverified pin", file=sys.stderr)
+        sys.exit(1)
     catalog = {
         "schema": 1,
         "key_id": cdn.get("key_id", "itv-store-test-1"),
         "generated_at": cdn.get("generated_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "cdn_hosts": cdn.get("cdn_hosts", []),
-        "tls_pin_sha256": cdn.get("tls_pin_sha256", ""),
+        "tls_pin_sha256": pins,
         "apps": apps,
     }
     raw = (json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode("utf-8")

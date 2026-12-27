@@ -391,10 +391,10 @@ public final class HomeActivity extends Activity {
         sourceChip.setOrientation(LinearLayout.HORIZONTAL);
         sourceChip.setGravity(Gravity.CENTER_VERTICAL);
         sourceChip.setPadding(Itv.dp(this, 18), 0, Itv.dp(this, 18), 0);
-        sourceChip.setBackground(Itv.glass(this, 22, false));
-        IconView sourceIcon = PathIcons.view(this, "source", 18, Itv.COLOR_TEXT);
+        sourceChip.setBackground(Itv.rowFill(this, 22));
+        final IconView sourceIcon = PathIcons.view(this, "source", 18, Itv.COLOR_TEXT);
         sourceChip.addView(sourceIcon);
-        TextView sourceLabel = Itv.mediumText(this, "信号源", Itv.SP_STATUS, Itv.COLOR_TEXT);
+        final TextView sourceLabel = Itv.mediumText(this, "信号源", Itv.SP_STATUS, Itv.COLOR_TEXT);
         LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         sllp.leftMargin = Itv.dp(this, 8);
@@ -412,7 +412,10 @@ public final class HomeActivity extends Activity {
         sourceChip.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
-                v.setBackground(Itv.glass(HomeActivity.this, 22, hasFocus));
+                v.setBackground(hasFocus ? Itv.focusPlate(HomeActivity.this, 22)
+                        : Itv.rowFill(HomeActivity.this, 22));
+                sourceLabel.setTextColor(hasFocus ? Itv.COLOR_ON_PLATE : Itv.COLOR_TEXT);
+                sourceIcon.setColor(hasFocus ? Itv.COLOR_ON_PLATE : Itv.COLOR_TEXT);
             }
         });
         FocusFrame chipFrame = FocusFrame.wrap(this, sourceChip, Itv.FOCUS_SCALE_CHIP);

@@ -18,6 +18,9 @@ import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.NoSignalView;
 import org.itv.ui.Osd;
+import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 import org.itv.ui.StateView;
 
 import java.util.ArrayList;
@@ -86,6 +89,8 @@ public final class SourceActivity extends Activity {
         root.removeAllViews();
         root.addView(state, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // The safe-area inset applies to the picker only — the TV picture must stay full-bleed.
+        Itv.applyOverscan(this, state);
 
         if (!r.isOk() || inputs.isEmpty()) {
             state.showEmpty("未发现可用的信号源",
@@ -93,43 +98,35 @@ public final class SourceActivity extends Activity {
             return;
         }
 
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        Itv.allowOverflow(col);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 36), Itv.dp(this, 48), Itv.dp(this, 36));
-        TextView title = Itv.text(this, "选择信号源", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
-        col.addView(title);
-        final List<TextView> rows = new ArrayList<TextView>();
+        SettingsPage page = new SettingsPage(this, "source", "信号源", Itv.TONE_TEAL,
+                "选择一个输入源开始播放；无信号时显示提示而不是黑屏。");
+        SettingsGroup group = new SettingsGroup(this, "输入源");
+        SettingRow first = null;
         for (int i = 0; i < inputs.size(); i++) {
             final String id = String.valueOf(inputs.get(i).get("id"));
             final String label = String.valueOf(inputs.get(i).get("label"));
-            TextView row = Itv.text(this, label, Itv.SP_SUBTITLE, Itv.COLOR_TEXT, false);
-            row.setFocusable(true);
-            row.setFocusableInTouchMode(true);
-            row.setPadding(Itv.dp(this, 24), Itv.dp(this, 16), Itv.dp(this, 24), Itv.dp(this, 16));
-            row.setBackground(Itv.glass(this, 16, false));
-            row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override
-                public void onFocusChange(View v, boolean hasFocus) {
-                    v.setBackground(Itv.glass(v.getContext(), 16, hasFocus));
-                    Itv.focusScale(v, hasFocus, Itv.FOCUS_SCALE_ROW);
-                }
-            });
+            SettingRow row = new SettingRow(this, label, "按 OK 切换到该输入源。");
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     tune(id, label);
                 }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Itv.dp(this, 14);
-            col.addView(row, lp);
-            rows.add(row);
+            group.add(row);
+            if (first == null) {
+                first = row;
+            }
         }
-        state.showReady(col);
-        if (!rows.isEmpty()) {
-            rows.get(0).requestFocus();
+        page.add(group);
+        state.showReady(page);
+        if (first != null) {
+            final SettingRow target = first;
+            target.post(new Runnable() {
+                @Override
+                public void run() {
+                    target.requestFocus();
+                }
+            });
         }
     }
 

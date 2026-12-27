@@ -29,6 +29,10 @@ public final class AppIconView extends LinearLayout {
     private final int[] palette;
     private boolean labelOnFocusOnly;
     private boolean focused;
+    /** Optical centre of a tvOS 5:3 platter: slightly right of geometric centre (54% x, 50% y). */
+    private static final float GLYPH_CX = 0.54f;
+    private static final float GLYPH_CY = 0.50f;
+    private IconView glyphView;
 
     public static AppIconView forApp(Context c, String labelText, String pkg, Drawable drawable) {
         String glyph = Itv.glyphFor(pkg);
@@ -52,7 +56,19 @@ public final class AppIconView extends LinearLayout {
         setFocusableInTouchMode(true);
         setBackgroundColor(Color.TRANSPARENT);
 
-        iconBox = new FrameLayout(c);
+        iconBox = new FrameLayout(c) {
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                super.dispatchDraw(canvas);
+                if (glyphView != null) {
+                    // Centre the glyph's stroked ink (IconView.drawCentered -> IconInk shift) on the
+                    // platter's optical centre, so tall/wide glyphs sit balanced in the 5:3 card.
+                    float cx = getWidth() * GLYPH_CX;
+                    float cy = getHeight() * GLYPH_CY;
+                    glyphView.drawCentered(canvas, cx, cy, glyphView.defaultScale());
+                }
+            }
+        };
         iconBox.setBackground(Itv.iconPlatter(c, RADIUS_DP, palette, false));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 Itv.dp(c, ICON_W_DP), Itv.dp(c, ICON_H_DP));
@@ -67,11 +83,9 @@ public final class AppIconView extends LinearLayout {
         });
 
         if (glyphName != null) {
-            IconView glyph = new IconView(c, glyphName, 38, Color.WHITE);
-            FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            glp.gravity = Gravity.CENTER;
-            iconBox.addView(glyph, glp);
+            glyphView = new IconView(c, glyphName, 38, Color.WHITE);
+            glyphView.setVisibility(INVISIBLE); // drawn by iconBox.dispatchDraw at the optical centre
+            iconBox.addView(glyphView, new FrameLayout.LayoutParams(0, 0));
         } else if (drawable != null) {
             ImageView iv = new ImageView(c);
             int box = Itv.dp(c, 64);

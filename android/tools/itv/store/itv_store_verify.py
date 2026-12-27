@@ -53,6 +53,8 @@ def main():
     ap.add_argument("--abis", default="")
     args = ap.parse_args()
 
+    if not re.match(r"^[a-z0-9][a-z0-9_-]*$", args.id):
+        raise SystemExit("id must match ^[a-z0-9][a-z0-9_-]*$ (no path separators): " + args.id)
     apk = Path(args.apk)
     if not apk.is_file():
         raise SystemExit("apk not found: " + str(apk))
@@ -60,6 +62,8 @@ def main():
     m = re.match(r"^https://([^/]+)/", url)
     if not m:
         raise SystemExit("url must be https://host/...")
+    if "@" in m.group(1) or m.group(1) != m.group(1).strip():
+        raise SystemExit("url must not carry userinfo or whitespace in the host")
     cdn = json.loads((STORE / "cdn.json").read_text(encoding="utf-8"))
     if not host_allowed(m.group(1), cdn.get("cdn_hosts", [])):
         raise SystemExit("host not in store/cdn.json cdn_hosts: " + m.group(1))

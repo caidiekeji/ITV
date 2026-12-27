@@ -7,10 +7,10 @@
 | 项 | 规格 |
 |----|------|
 | 原则 | 焦点即秩序 / 一屏一事 / 减法优先 / 克制动效 / 深色为默认 |
-| 色彩 | **Apple tvOS 深空色场主题**：`#0B0D12` 深空墨底 + 低饱和环境光斑（α 14%/12%/10%）+ 7 组纯色光场色板（`Itv.PALETTES`：钴蓝/翡翠/石墨/琥珀/深青/梅紫/石板灰）/ `#F5F5F7` 主文（海报标题纯白 `#FFFFFF`）/ `#B6B6C4` 次文 / `#3D8BFF` 强调 / `#FF5A5A` 错误 |
-| 字号 | 时钟 36 Medium（字距 -2.5%）/ 行标题 21 Medium / 海报标题 22 Medium / 状态 15 Medium / 图标标签 14 Medium / 角标 11 Medium（系统内置 sans-serif-medium，应用禁自带字体） |
-| 栅格 | **统一 1120dp 网格**：推荐海报 256×144dp（严格 16:9，圆角 22dp）4×256+3×32 = 常用图标 160×96dp（tvOS 5:3，圆角 20dp）6×160+5×32 = **1120dp**；沟槽统一 32dp，货架标题与首卡左边缘零内缩对齐，行纵向留白 18dp；首页左右内边距 12dp + 5% 过扫描 |
-| 焦点 | **tvOS 浮起 + 72% 白细圆角边 + 标签浮现**：海报/图标放大 1.08x（设置磁贴/chip 1.06x、整行 1.02x），`translationZ` 12dp 柔影（`AppIconView` 的 outline 只覆盖 5:3 图标、不含标签槽），边框 72% 白（非焦点 12–14% 白）；「常用应用」行**仅焦点图标显示名称**（160ms 淡入，22dp 固定槽位不位移），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
+| 色彩 | **Apple tvOS Settings 深空色场主题**：`#0B0D12` 深空墨底 + 低饱和环境光斑（α 14%/12%/10%）；**列表行 = 6% 白毛玻璃胶囊**（`COLOR_ROW_FILL #0FFFFFFF`）；**聚焦行 = 不透明白板 `#F2F2F7` + 深色字 `#0B0D12`/`#48484F`/`#6E6E77`**；`#F5F5F7` 主文 / `#B6B6C4` 次文 / `#9A9AA6` 三级（组头与左栏描述）/ `#0A84FF` 强调（只承载深色标签）/ `#FF453A` 错误（白板上降级为 `#C9302C`）；图标块 9 色 `TONE_*`；海报 7 组纯色光场（`Itv.PALETTES`） |
+| 字号 | 页面标题 34 Bold（整页居中）/ 页面名 26 Bold / 行标题 20 Medium / 行值 16 / 组头 14 Medium / 左栏描述 16 / 时钟 36 Medium / 货架标题 21 Medium / 海报标题 22 Medium / 状态 15 Medium / 图标标签 14 Medium / 角标 11 Medium（系统内置 sans-serif-medium，应用禁自带字体） |
+| 栅格 | **设置类页面 = 两栏**：左栏 340dp（大圆角方形图标 240dp + 页面名 + 当前焦点行描述），右栏胶囊行列表宽上限 720dp 右对齐；页面左右内边距 56dp、栏间距 40dp、行高 54dp、行圆角 12dp、行间距 6dp、行图标块 30dp（圆角 7dp）；组间距 22dp、组头下压 6dp。**桌面货架沿用统一 1120dp 网格**：海报 256×144dp（16:9，圆角 22dp）、图标 160×96dp（5:3，圆角 20dp）、沟槽 32dp；首页左右内边距 12dp + 5% 过扫描 |
+| 焦点 | **tvOS Settings 白板焦点 + 浮起 + 标签浮现**：设置类页面的聚焦行**整行换成不透明白板并转为深色文字**（1.02x 浮起）；海报/图标放大 1.08x（设置磁贴/chip 1.06x、整行 1.02x），`translationZ` 12dp 柔影（`AppIconView` 的 outline 只覆盖 5:3 图标、不含标签槽），边框 72% 白（非焦点 12–14% 白）；「常用应用」行**仅焦点图标显示名称**（160ms 淡入，22dp 固定槽位不位移），按下 OK 回弹 0.97x；D-pad 中心按下 90ms 即响应 |
 | 动效 | 焦点 200ms `cubic-bezier(.4,0,.2,1)`、标签淡入 160ms（Material standard）；按下 90ms；行进场 220ms 淡入 + 上移 12dp、逐行错峰 40ms；焦点滚动 250ms（`SmoothScrollView` / `RowList.SmoothRow`）；系统 animator scale=0 时全部跳过；T3/T4 不启用货架动效 |
 | 图标 | 24 网格线形图标（线宽 1.75、圆头圆角）；应用内 **Path 自绘**（`IconView` + `SvgPathParser`），启动图标为多密度 PNG，**禁用 VectorDrawable**（兼容 Android 4.x） |
 
@@ -21,7 +21,7 @@ design/
   icons/ui/*.svg     23 个 24x24 线形图标（stroke=currentColor, fill=none）
   icons/app/*.svg    7 个 48x48 应用启动图标（圆角底 + 白色线形图形）
   bootanim/          开机动画说明 + preview.gif（54 帧 @30fps = 1.80s）
-  preview/           源码 1:1 复刻的 HTML 预览 + 16 张 1920x1080 截图 + overview.png（home = 时钟条 + 推荐 16:9 海报行 / 常用应用 5:3 图标行；home-apps = 图标焦点标签浮现）
+  preview/           源码 1:1 复刻的 HTML 预览 + **18 张** 1920x1080 截图 + overview.png（home / home-apps / home-compact = 桌面；settings / settings-display / store / store-list / store-detail / ota / diag / maintainer / setup / remap / source = 两栏页面；no-signal / states / osd / apps）
 ```
 
 ## 生成链（一条几何源，两处消费）
@@ -43,12 +43,12 @@ design/icons/app/*.svg ─(gen_icons.py → SvgRaster.java / Java2D)─▶ 11 �
 | 位置 | 图标 |
 |------|------|
 | 桌面时钟条 | `source`（信号源 chip）、`network` / `wifi-off`（联网状态） |
-| 设置中心（2 列磁贴） | `network` `display` `sound` `storage` `apps` `system` `remote` `developer` |
-| SettingRow | 右侧 `chevron-right`；可选的左侧 22dp 图标（Ota/Diag/Maintainer 的操作行） |
-| OptionRow | 选中态 `check` + “已选择” |
+| 设置中心 / 分区行首图标块 | `network` `display` `sound` `storage` `apps` `system` `remote` `developer` |
+| 页面左栏大图标（`Itv.glyphTile`） | 设置 `gear`、显示 `display`、升级 `upgrade`、诊断 `pulse`、维护 `shield`、重映射 `remote`、信号源 `source` |
+| SettingRow | 右端 `chevron-right`；左端可选 30dp `TONE_*` 圆角方形图标块（升级/诊断/维护/商店详情操作行：`upgrade` `download` `inbox` `pulse` `system` `gear` `shield`） |
+| 页面标题（`Itv.titleRow`） | 全部应用 `apps`（橙色块） |
 | StateView | `inbox`（空态）、`alert`（错误态） |
 | NoSignalView | `no-signal` 56dp |
-| 页面标题 | `Itv.titleRow`：设置 `gear`、商店 `bag`、升级 `upgrade`、诊断 `pulse`、维护 `shield` |
 
 ## 渲染预览（重要说明）
 
@@ -63,6 +63,9 @@ Android 模拟器无法启动，所以用与 Java 代码相同的令牌、dp/sp 
 python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/*.png + overview.png
 ```
 
+预览共 **18 屏**；两栏页面支持 **D-pad 模拟**：打开 `design/preview/pages.html#settings` 后按方向键，
+焦点环在行之间移动，**左栏描述会随焦点行实时切换**（与 tvOS 行为一致），可直接用来验收「描述入左栏」这条设计决策。
+
 ### 真机截图（`design/preview/real/`）
 
 `design/preview/real/real-01-home.png … real-08-setup.png` 是 CI 把构建出的系统镜像在 Android 模拟器里
@@ -73,7 +76,134 @@ python3 scripts/render_preview.py        # -> design/preview/pages.html + shots/
 当前这批真机截图来自 GitHub Actions run **`51676026921`**（代码 commit `8503b67`，Apple tvOS 卡片与比例改造）：
 KVM 模拟器 **19/19 断言 PASS**、启动 32.9s、默认焦点 `FrameLayout:升级`（`home_default_focus` 通过）、`ITVLauncher` sha256 前缀 `63eed42543c9f299`、镜像 sha256 `1d706b3ff025a1cd736e24954ecd82b3581ef430d9a3e7cf5728ee697182c531`、SELinux 拒绝 0、ITV 崩溃 0。`real-01` 为推荐海报焦点，`real-02` 为按一次 DPAD_DOWN 后的 5:3 图标焦点与标签浮现。
 
-## Apple tvOS 主题（本轮：仿苹果比例与色彩海报，替换旧液态玻璃三行桌面）
+## Apple tvOS Settings 风格重构（本轮：整页两栏 + 白板焦点行 + 描述入左栏）
+
+> 用户反馈：「设置中心的列表太丑，应该是仿苹果的风格」。本轮把 **设置 / 分区 / 系统更新 / 诊断 / 系统维护 /
+> 按键重映射 / 信号源 / 商店详情** 共 8 类页面，从「iOS inset-grouped 卡片 + 2 列液态玻璃磁贴」整体重写为
+> **Apple tvOS Settings 语言**；并把行内描述文字整体移入左栏（tvOS 的真实做法），窄屏再落回行内——**信息不丢**。
+
+### A1 竞品参照（先调研，再动手）
+
+| 参照 | 观察 | 落地 |
+|------|------|------|
+| **tvOS Settings 真机截图**（`searched-images/Apple_TV_tvOS_Settings_app_scr_2026-12-26T21-55-07_189efa24_1.jpg`） | 左栏是一个**巨大的圆角方形应用图标**，其下是应用名；右栏是**一列圆角胶囊行**，未聚焦行 = 半透明浅色胶囊，聚焦行 = **纯白胶囊 + 深色文字 + 右端 chevron**；页面标题「Settings」**居中于整页顶部** | `SettingsPage` 1:1 复刻该骨架（居中标题 / 左栏大图标 / 右栏胶囊行 / 白板焦点） |
+| 同上 | 行内**没有**描述文案；被聚焦行的说明出现在**左栏**应用名下方 | `SettingRow` 只保留 标签 / 值 / 箭头；`SettingsPage.bind()` 把行的描述交给左栏 |
+| 同上 | 聚焦态是**白底深字**（不是描边、不是蓝色高亮），非聚焦行是磨砂浅胶囊 | `COLOR_FOCUS_PLATE #F2F2F7` + `COLOR_ON_PLATE #0B0D12`；非聚焦 `COLOR_ROW_FILL` 6% 白 |
+| **tvOS / iOS HIG 列表度量** | 行高 ≈44pt、胶囊圆角、左右内边距 16/14pt、行首小圆角方形图标 | `ROW_MIN_H 54dp` / `ROW_RADIUS 12dp` / `ROW_PAD_L 16dp` / `ROW_PAD_R 14dp` / `ROW_ICON_DP 30dp`（圆角 7dp） |
+| **tvOS Settings 右栏宽度** | 列表**不铺满**整屏，右侧留白 | `LIST_MAX_W 720dp`，宽屏右对齐 |
+| **tvOS Settings 窄屏形态**（iPad / iPhone） | 左栏消失，说明文字回到行下方 | `SettingsPage.WIDE_MIN_DP = 900dp`；窄屏 `setInlineHint(true)`，描述内联到标签下 |
+| **Android TV 设计指南 · 焦点系统**（上一轮沿用） | 焦点 = scale + 抬升，不用描边 | 行 1.02x、海报/图标 1.08x、`translationZ` 12dp；白板本身即焦点提示 |
+
+### A2 版式（先定版式，再写代码）
+
+```
+┌─────────────── 1920×1080（5% 过扫描后可用区 1728×972）───────────────┐
+│                    〔 设置 〕  ← 整页居中标题 SP_PAGE 34 Bold            │
+│  ┌── 左栏 340dp ──┐    ┌── 右栏胶囊列表 ≤720dp（右对齐）──────┐        │
+│  │ ▢ 240dp 圆角方形 │    │ （组头，可选，灰 14sp）              │        │
+│  │   TONE_* 色块   │    │ ┌──────────────────────────────────┐ │        │
+│  │                 │    │ │ ▣ 网络                     › │ │ ← 白板焦点行
+│  │ 设置             │    │ └──────────────────────────────────┘ │        │
+│  │ ← 当前焦点行描述  │    │ ▣ 显示                     › │        │
+│  └─────────────────┘    └──────────────────────────────────────┘        │
+└──────────────────────────────────────────────────────────────────────────┘
+   行高 54dp · 行圆角 12dp · 行间距 6dp · 行图标块 30dp · 组间距 22dp
+```
+
+### A3 沿用与重构（改造先读后动）
+
+| 类别 | 沿用（未改） | 重构 |
+|------|-------------|------|
+| 命名 | `Itv.*` 常量族、`org.itv.ui` 包结构、`SettingRow` / `SettingsGroup` / `SettingsPage`（新名即职责）、所有 `tag`（`row-system-update` / `row-confirm-install` / `row-pick-ota` / `row-export-ota-log` / `ota-cand-*` / `btn-store-install` / `btn-store-open` / `row-dev-diag` / `remap`） | — |
+| Token | `COLOR_BASE` / `PALETTES` / `TONE_*` / `FOCUS_SCALE_*` / `Itv.standardEasing()` / `Itv.surface()` / `Itv.posterArt()` / `Itv.iconPlatter()` | **新增** `COLOR_FOCUS_PLATE` `COLOR_ON_PLATE` `COLOR_ON_PLATE_2` `COLOR_ON_PLATE_3` `COLOR_ERROR_ON_PLATE` `COLOR_ROW_FILL` `COLOR_HUD` `COLOR_TEXT3` `SP_PAGE` `SP_HERO` `SP_ROW` `SP_VALUE` `SP_GROUP` `SP_CAPTION` `PAGE_PAD_X/Y` `PAGE_GAP` `PANE_LEFT_W` `HERO_TILE_DP` `LIST_MAX_W` `ROW_*` `GROUP_GAP` `SQUIRCLE_RADIUS_F`；**删除** `COLOR_SURFACE_2` `COLOR_SUCCESS` `GROUP_RADIUS` `TILE_RADIUS` `HERO_RADIUS_F` |
+| 组件 | `IconView` + `PathIcons` + `SvgPathParser`（24 网格 Path 自绘，禁 VectorDrawable）、`FocusFrame`、`CardPoster`、`AppIconView`、`StateView`、`Osd`、`NoSignalView`、`RowList` | **新增** `SettingsPage` / `SettingsGroup`；**重写** `SettingRow`；**删除** `SettingTile` / `OptionRow` / `CardBanner`（死代码，全仓无引用） |
+| 页面 | 8 个 Activity 的文件路径、入口 Intent、`open_section` 深链、按键重映射协议不变 | 8 类页面内部全部换成 `SettingsPage` 骨架；`SetupActivity` 仍为单列向导（720dp 居中） |
+
+### B1/B2 令牌与色彩语义
+
+| 令牌 | 值 | 用途（语义） |
+|------|----|------------|
+| `COLOR_BASE` | `#0B0D12` | 深空墨底（全站背景） |
+| `AMBIENT_BLOB_INDIGO/VIOLET/TEAL` | `#242A4C8F` / `#1E4A347A` / `#1A1F5E68` | 低饱和环境光斑，只做氛围、不承载信息 |
+| `COLOR_SURFACE` | `#1C1C1E` | 分组卡片面（`Itv.surface`） |
+| `COLOR_ROW_FILL` | `#0FFFFFFF` | **未聚焦行**的磨砂胶囊（6% 白） |
+| `COLOR_FOCUS_PLATE` | `#F2F2F7` | **聚焦行**的不透明白板 |
+| `COLOR_ON_PLATE` / `_2` / `_3` | `#0B0D12` / `#48484F` / `#6E6E77` | 白板上的主标签 / 次值 / 三级说明 |
+| `COLOR_ERROR_ON_PLATE` | `#C9302C` | 白板上的破坏性标签（系统红在白板只有 3.05:1，故单列一枚） |
+| `COLOR_HUD` | `#F21F1F23` | OSD 音量面板 / 提示卡 / 桌面信号源 chip（95% 不透明） |
+| `COLOR_TEXT` / `TEXT2` / `TEXT3` | `#F5F5F7` / `#B6B6C4` / `#9A9AA6` | 主文 / 次值 / 组头与左栏描述 |
+| `COLOR_ACCENT` | `#0A84FF` | **只**用于深色标签与细节点（链接、选中、重试按钮底），**不做大面积铺色、不承载白字** |
+| `COLOR_ERROR` | `#FF453A` | 深色面上的错误文案 |
+| `TONE_BLUE/GREEN/INDIGO/ORANGE/PINK/PURPLE/TEAL/GRAPHITE/RED` | `#0A6FD6` `#1E843E` `#5E5CE6` `#B05A05` `#D23658` `#9B4CD0` `#11788D` `#6E6E77` `#D9382E` | 图标块色（每色承载白色 Path 图形；`TONE_RED` 仅用于破坏性行） |
+| `SQUIRCLE_RADIUS_F` | `0.225` | 圆角方形（squircle 近似）半径系数 = 边长 × 0.225 |
+
+### E1 对比度（`tests/test_ui_contrast.py` 直接从 `Itv.java` 读色实算，不是目测）
+
+表面模型：底 = 环境光渐变；未聚焦行 = 6% 白胶囊叠在**最亮环境光像素 `rgb(15.4,21.9,35.6)`** 上；聚焦行 = 不透明白板；图标块 = `TONE_*` 顶 8% 压黑渐变；HUD = 95% 暗色。
+
+| 组合 | 实测 | 要求 |
+|------|------|------|
+| `TEXT` / `TEXT2` / `TEXT3` / `ERROR` on 最亮环境光 | **16.63 / 9.04 / 6.51 / 5.32** | ≥ 4.5 |
+| `TEXT` / `TEXT2` / `TEXT3` / `ERROR` on 行胶囊 | **14.35 / 7.79 / 5.61 / 4.59** | ≥ 4.5 |
+| `ON_PLATE` / `ON_PLATE_2` / `ON_PLATE_3` / `ERROR_ON_PLATE` on 白板 | **17.42 / 8.13 / 4.52 / 4.77** | ≥ 4.5 |
+| （对照）系统红 `COLOR_ERROR` on 白板 | 3.05 | < 4.5，故另设 `ERROR_ON_PLATE` |
+| `TEXT` / `TEXT2` / `TEXT3` on `COLOR_SURFACE` | **15.63 / 8.49 / 6.11** | ≥ 4.5 |
+| `TEXT` / `TEXT2` on HUD | **15.17 / 8.24** | ≥ 4.5 |
+| `ACCENT` on `BASE`，`BASE`（深字）on `ACCENT` | **5.33 / 5.33** | ≥ 4.5（强调色只配深色标签） |
+| 9 个 `TONE_*` 上的白色图形（含顶 8% 压黑） | **4.61 ~ 5.13** | ≥ 4.5 |
+| 海报图形区 / 标题区 / 类别胶囊（7 组色板逐像素） | **7.15 / 8.42 / 11.17** | ≥ 4.5 |
+| 5:3 图标 38dp 白字（7 组色板 platter 渐变） | **4.72** | ≥ 4.5 |
+
+### B3 组件状态与变体矩阵
+
+| 组件 | 变体 | 状态 |
+|------|------|------|
+| `SettingsPage` | 默认两栏 / 窄屏单列（`WIDE_MIN_DP=900`） | 标题始终可见；左栏描述随焦点切换 |
+| `SettingsGroup` | 有组头 / 无组头 | 组头灰 14sp；行间距 6dp |
+| `SettingRow` | 普通 / 行动（chevron）/ 静态只读（`setStatic`）/ 破坏性（`setDestructive`）/ 带图标块（`TONE_*`） | default（磨砂胶囊 + 白字）→ focus（白板 + 深字 + 1.02x）→ 不可聚焦（`setStatic`）；构造时未获焦不启动动画（避免 20 行同时起动画） |
+| `Itv.glyphTile` | 9 种 `TONE_*` | 默认（顶部压黑 8%，保证白字 ≥4.5:1） |
+| `CardPoster` | 品牌 glyph / 首字母 monogram | default / focus（只锐化描边，色场不变） |
+| `AppIconView` | 焦点才显名 / 名称常显 | default / focus（1.08x + 72% 白边 + 标签 160ms 淡入） |
+| `StateView` | loading / empty / error / ready | 四态齐备（`states` 屏逐态呈现） |
+| `Osd` | 音量面板 / 提示卡 / Toast | 最多 2 条提示卡；音量 10 段 |
+
+### C1 动效参数（只用 transform / opacity）
+
+| 动效 | 参数 | 属性 |
+|------|------|------|
+| 焦点浮起（行 / 海报 / 图标） | 200ms `cubic-bezier(.4,0,.2,1)`，`scale` 1.02–1.08 + `translationZ` 12dp | transform |
+| 按下 OK 回弹 | 90ms，0.97x | transform |
+| 图标标签淡入 | 160ms | opacity |
+| 行进场 | 220ms 淡入 + 上移 12dp，逐行错峰 40ms | opacity + transform |
+| 焦点滚动 | 250ms（`SmoothScrollView` / `RowList.SmoothRow`） | transform |
+| 降级 | `Itv.motionEnabled()` 读系统 animator scale=0 → 全部跳过；HTML 预览另有 `prefers-reduced-motion` 兜底 | — |
+
+### 验收对照（Frontend Quality Guard）
+
+| 条款 | 结论 | 落地方式 |
+|------|------|---------|
+| **A1** 类型判断与竞品参照 | 通过 | 判定为「TV 设置类界面」；参照 tvOS Settings 真机截图 + tvOS/iOS HIG 列表度量 + Android TV 焦点指南，结论与落地见上表 |
+| **A2** 版式先于编码 | 通过 | 先定两栏骨架与区块顺序（居中标题 → 左栏图标/描述 → 右栏胶囊列表），再落代码；预览复刻 1:1 |
+| **A3** 改造先读后动 | 通过 | 沿用 `Itv.*` 命名与全部 `tag`/Intent 契约；重写仅限页面骨架与 `SettingRow`，见「沿用与重构」表 |
+| **B1** Token 单一来源 | 通过 | 颜色/字号/间距/圆角/动效全部为 `Itv.*` 常量；HTML 预览令牌与 Java 一一对应（`scripts/render_preview.py` 的 `TOKENS` 表） |
+| **B2** 色彩语义与撞色 | 通过 | 每个色 token 有用途注释；强调色只做细节点（面积 <2%）；白板与磨砂胶囊分属两套语义 |
+| **B3** 组件状态与变体 | 通过 | 组件状态与变体矩阵见上（`SettingRow` 5 变体 × 3 状态；`StateView` 四态） |
+| **B4** 分类按需覆盖 | 通过 | 组件清单与页面需求一一对应；删除 `SettingTile`/`OptionRow`/`CardBanner` 三个无引用组件，无未使用组件 |
+| **C1** 动效差异化 + 硬约束 | 通过 | 浮起/回弹/淡入/进场/滚动五类不同动效；只动 transform 与 opacity；`motionEnabled()` + `prefers-reduced-motion` 双降级 |
+| **C2** SVG / 媒体动画预算 | 不适用 | 无 SVG 描边动画需求；图标为静态 Path 自绘，无外部动画库依赖 |
+| **D1** 功能归置与页面边界 | 通过 | 8 个分区各自分页（`SectionActivity` 按 `section` 渲染），无万能长页；诊断 JSON 单独成页 |
+| **D2** 语义命名与结构完整性 | 通过 | `SettingsPage`（页面骨架）/ `SettingsGroup`（分组）/ `SettingRow`（行）/ `Itv`（令牌）职责单一，可独立复用 |
+| **E1** 可访问性 | 通过 | 正文/次文/三级全部 ≥4.5:1（实算表见上）；焦点可见且焦点即唯一高亮；D-pad 可达全流程；`Itv.noFocusHighlight` 关闭系统方框 |
+| **E2** 性能预算 | 通过 | 动效只用 transform/opacity；无布局抖动；图标为 Path 自绘（无位图缩放） |
+| **E3** 状态完整性 | 通过 | `StateView` 覆盖 loading/empty/error/ready；商店空态 + 导入入口；诊断/OTA 的失败路径均为真实文案（`E_PARSE` 等） |
+| **E4** 响应式 | 通过 | `WIDE_MIN_DP=900dp` 两档：≥900dp 两栏；<900dp 单列 + 描述内联（信息不丢） |
+| **E5** 代码与依赖治理 | 通过 | 零第三方 UI 库；删除 3 个死组件 + 5 个死令牌 + 6 个死 helper；75 个 Java 文件语法全通过；86 个单测中 UI 相关 16/16 通过（余 6 个为 openssl/Windows 临时路径环境问题，与本轮无关） |
+| **E6** 文档与回归 | 通过 | 本节 + `docs/architecture.md` 组件清单；`design/preview/` 18 张截图 + overview.png 为视觉对比记录 |
+
+## 上一轮：Apple tvOS 主题（海报 / 图标比例与色彩，保留为历史决策记录）
+
+> 本节记录**上一轮**的海报 / 图标比例与色彩决策，**其「液态玻璃 / 玻璃面板」对比度表已被本轮的两栏 + 白板焦点模型取代**
+> （现行对比度实算表见上方「E1 对比度」）。海报（`CardPoster` 16:9 纯色光场）与 5:3 图标（`AppIconView`）部分仍然有效。
 
 > 旧「液态玻璃」三行桌面的问题：方图标外再套一层玻璃外框（双层框、圆角相切）；推荐卡 240×140dp（12:7 非标准比例）底部混入 72% 黑色变脏橄榄/褐紫、重复挂「系统」胶囊；第三行直接露出 AOSP 彩色图标与英文截断名；行间距与左边距层层叠加。本轮按 Apple HIG / tvOS 重做，保留无第三方 UI 库、纯 Java View + Path 自绘约束。
 

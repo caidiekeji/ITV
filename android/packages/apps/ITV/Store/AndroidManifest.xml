@@ -5,9 +5,12 @@
     android:versionName="5.0.0">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
+    <uses-permission android:name="org.itv.permission.INTERNAL_UI" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <permission android:name="org.itv.permission.INTERNAL_UI" android:protectionLevel="signature" />
 
     <application
         android:allowBackup="false"
@@ -20,6 +23,7 @@
             android:name=".StoreActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
             android:exported="true"
+            android:permission="org.itv.permission.INTERNAL_UI"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

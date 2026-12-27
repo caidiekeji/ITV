@@ -113,13 +113,17 @@ class ContainerTest(unittest.TestCase):
         filtered = itv_image.filter_privapp_permissions([
             "android.permission.INTERNET", "android.permission.WRITE_SECURE_SETTINGS",
             "android.permission.INSTALL_PACKAGES", "android.permission.REBOOT",
-            "android.permission.WAKE_LOCK"])
+            "android.permission.WAKE_LOCK", "android.permission.PACKAGE_USAGE_STATS"])
         self.assertEqual(filtered, ["android.permission.INSTALL_PACKAGES",
                                     "android.permission.REBOOT",
+                                    "android.permission.PACKAGE_USAGE_STATS",
                                     "android.permission.WRITE_SECURE_SETTINGS"])
         self.assertIn("com.android.calculator2", itv_image.FR13_REMOVE_PKGS)
         self.assertNotIn("com.android.settings", itv_image.FR13_REMOVE_PKGS)
         self.assertNotIn("com.android.providers.contacts", itv_image.FR13_REMOVE_PKGS)
+        # docs/image.md promises SdkSetup stays on the image for first-boot provisioning
+        self.assertNotIn("com.android.sdksetup", itv_image.FR13_REMOVE_PKGS)
+        self.assertNotIn("SdkSetup", itv_image.FR13_REMOVE_DIRS)
         xml = itv_image.build_default_permissions_xml([
             {"package": "org.itv.ota", "permissions": ["android.permission.READ_EXTERNAL_STORAGE",
                                                         "android.permission.INTERNET"]}])

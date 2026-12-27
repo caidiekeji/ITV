@@ -17,18 +17,26 @@ import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * First-boot wizard, <=5 steps (FR-17): welcome -> network -> remote key test -> display/overscan -> done.
- * Works on any Android 5.0+ device (app coverage lane); privileged steps are not part of the wizard.
+ * First-boot wizard, &lt;=5 steps (FR-17): welcome -&gt; network -&gt; remote key test -&gt;
+ * display/overscan -&gt; done.
+ *
+ * <p>Works on any Android 5.0+ device (app coverage lane); privileged steps are not part of the
+ * wizard. The wizard uses the same pill rows as the rest of ITV, but keeps a single centred
+ * column: a wizard is a conversation, not a settings list.
  */
 public final class SetupActivity extends Activity {
     private static final int STEPS = 5;
+    private static final int COLUMN_MAX_DP = 720;
+
     private int step = 1;
     private FrameLayout root;
+    private LinearLayout col;
     private Osd osd;
     private String lastKey = "尚未检测到按键";
     private TextView lastKeyView;
@@ -50,52 +58,94 @@ public final class SetupActivity extends Activity {
 
     private void render() {
         root.removeAllViews();
-        LinearLayout col = SettingRow.container(this);
-        col.setPadding(Itv.dp(this, 56), Itv.dp(this, 36), Itv.dp(this, 56), Itv.dp(this, 36));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT);
-        root.addView(col, clp);
 
-        col.addView(Itv.text(this, "首启向导 · 步骤 " + step + " / " + STEPS,
-                Itv.SP_BODY, Itv.COLOR_ACCENT, true));
-        SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.HORIZONTAL);
+        outer.setGravity(Gravity.CENTER);
+        Itv.allowOverflow(outer);
+        root.addView(outer, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        View focusTarget = null;
+        col = Itv.column(this);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(Itv.dp(this, 28), Itv.dp(this, 36), Itv.dp(this, 28), Itv.dp(this, 36));
+        int avail = getResources().getDisplayMetrics().widthPixels - Itv.dp(this, 56);
+        int width = Math.min(Itv.dp(this, COLUMN_MAX_DP), Math.max(Itv.dp(this, 240), avail));
+        outer.addView(col, new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT));
+
+        TextView badge = Itv.mediumText(this, "首启向导 · 步骤 " + step + " / " + STEPS,
+                Itv.SP_GROUP, Itv.COLOR_TEXT3);
+        badge.setGravity(Gravity.CENTER);
+        badge.setLetterSpacing(0.04f);
+        badge.setIncludeFontPadding(false);
+        col.addView(badge, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        View focusTarget;
         switch (step) {
             case 1:
-                focusTarget = stepWelcome(col);
+                focusTarget = stepWelcome();
                 break;
             case 2:
-                focusTarget = stepNetwork(col);
+                focusTarget = stepNetwork();
                 break;
             case 3:
-                focusTarget = stepRemote(col);
+                focusTarget = stepRemote();
                 break;
             case 4:
-                focusTarget = stepDisplay(col);
+                focusTarget = stepDisplay();
                 break;
             default:
-                focusTarget = stepDone(col);
+                focusTarget = stepDone();
                 break;
         }
         if (focusTarget != null) {
-            focusTarget.requestFocus();
+            focusTarget.post(new Runnable() {
+                @Override
+                public void run() {
+                    focusTarget.requestFocus();
+                }
+            });
         }
     }
 
-    private SettingRow actionRow(LinearLayout col, String title, String subtitle, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, title, subtitle);
-        row.setValue("");
+    /** Step heading (large, centred). */
+    private void heading(String title) {
+        TextView t = Itv.text(this, title, Itv.SP_PAGE, Itv.COLOR_TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Itv.dp(this, 12);
+        lp.bottomMargin = Itv.dp(this, 10);
+        col.addView(t, lp);
+    }
+
+    /** Step body copy. */
+    private void body(String text, int color) {
+        TextView t = Itv.text(this, text, Itv.SP_BODY, color, false);
+        t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(0, 1.3f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Itv.dp(this, 20);
+        col.addView(t, lp);
+    }
+
+    private SettingRow actionRow(String title, String hint, View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, title, hint);
         row.setOnClickListener(click);
-        SettingRow.addSpaced(col, row, 10);
+        SettingsGroup group = new SettingsGroup(this, null);
+        group.add(row);
+        col.addView(group, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return row;
     }
 
-    private View stepWelcome(LinearLayout col) {
-        col.addView(Itv.text(this, "欢迎使用 ITV OS", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-        SettingRow.addSpaced(col, Itv.text(this, "5 步完成，约 1 分钟。",
-                Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 18);
-        return actionRow(col, "开始设置", "下一步：网络", new View.OnClickListener() {
+    private View stepWelcome() {
+        heading("欢迎使用 ITV OS");
+        body("5 步完成，约 1 分钟。", Itv.COLOR_TEXT2);
+        return actionRow("开始设置", "下一步：网络", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 next();
@@ -103,13 +153,13 @@ public final class SetupActivity extends Activity {
         });
     }
 
-    private View stepNetwork(LinearLayout col) {
-        col.addView(Itv.text(this, "连接网络", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+    private View stepNetwork() {
+        heading("连接网络");
         boolean online = online();
-        SettingRow.addSpaced(col, Itv.text(this,
-                online ? "网络已连接。可以继续，也可以先打开系统 Wi-Fi 设置。" : "当前未联网。可以打开 Wi-Fi 设置，或跳过（桌面在离线状态仍可使用）。",
-                Itv.SP_SUBTITLE, online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR, false), 16);
-        actionRow(col, "打开 Wi-Fi 设置", "进入系统网络设置", new View.OnClickListener() {
+        body(online ? "网络已连接。可以继续，也可以先打开系统 Wi-Fi 设置。"
+                        : "当前未联网。可以打开 Wi-Fi 设置，或跳过（桌面在离线状态仍可使用）。",
+                online ? Itv.COLOR_TEXT2 : Itv.COLOR_ERROR);
+        actionRow("打开 Wi-Fi 设置", "进入系统网络设置", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 try {
@@ -122,7 +172,7 @@ public final class SetupActivity extends Activity {
                 }
             }
         });
-        return actionRow(col, online ? "继续" : "跳过（离线可用）", "下一步：遥控器测试", new View.OnClickListener() {
+        return actionRow(online ? "继续" : "跳过（离线可用）", "下一步：遥控器测试", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 next();
@@ -130,13 +180,18 @@ public final class SetupActivity extends Activity {
         });
     }
 
-    private View stepRemote(LinearLayout col) {
-        col.addView(Itv.text(this, "遥控器测试", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-        SettingRow.addSpaced(col, Itv.text(this, "请按任意方向键 / 音量键 / 主页键，下面会显示检测到的键码。未知遥控自动回退 Generic.kl。",
-                Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 16);
-        lastKeyView = Itv.text(this, lastKey, Itv.SP_SUBTITLE, Itv.COLOR_ACCENT, true);
-        SettingRow.addSpaced(col, lastKeyView, 16);
-        return actionRow(col, "继续", "下一步：显示校正", new View.OnClickListener() {
+    private View stepRemote() {
+        heading("遥控器测试");
+        body("请按任意方向键 / 音量键 / 主页键，下面会显示检测到的键码。未知遥控自动回退 Generic.kl。",
+                Itv.COLOR_TEXT2);
+        lastKeyView = Itv.mediumText(this, lastKey, Itv.SP_HERO, Itv.COLOR_ACCENT);
+        lastKeyView.setGravity(Gravity.CENTER);
+        lastKeyView.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        klp.bottomMargin = Itv.dp(this, 24);
+        col.addView(lastKeyView, klp);
+        return actionRow("继续", "下一步：显示校正", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 next();
@@ -144,15 +199,20 @@ public final class SetupActivity extends Activity {
         });
     }
 
-    private View stepDisplay(LinearLayout col) {
-        col.addView(Itv.text(this, "显示校正", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-        SettingRow.addSpaced(col, Itv.text(this, "如果屏幕四周被裁切，按 OK 切换过扫描比例（0 / 3 / 5 / 8%），预览即时生效。",
-                Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 16);
-        final TextView preview = Itv.text(this, "⑤ 边框预览 ⑤", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
+    private View stepDisplay() {
+        heading("显示校正");
+        body("如果屏幕四周被裁切，按 OK 切换过扫描比例（0 / 3 / 5 / 8%），预览即时生效。", Itv.COLOR_TEXT2);
+
+        final TextView preview = Itv.text(this, "⑤ 边框预览 ⑤", Itv.SP_HERO, Itv.COLOR_TEXT, true);
         preview.setGravity(Gravity.CENTER);
-        preview.setPadding(Itv.dp(this, 16), Itv.dp(this, 16), Itv.dp(this, 16), Itv.dp(this, 16));
-        preview.setBackground(Itv.glass(this, 16, false));
-        SettingRow.addSpaced(col, preview, 16);
+        preview.setPadding(Itv.dp(this, 16), Itv.dp(this, 24), Itv.dp(this, 16), Itv.dp(this, 24));
+        android.graphics.drawable.GradientDrawable frame = Itv.surface(this, 16);
+        frame.setStroke(Math.max(1, Itv.dp(this, 1)), Itv.COLOR_SEPARATOR);
+        preview.setBackground(frame);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        plp.bottomMargin = Itv.dp(this, 24);
+        col.addView(preview, plp);
 
         final SettingRow overscan = new SettingRow(this, "过扫描校正",
                 "当前 " + ItvRuntime.get().overscanPercent() + "%");
@@ -174,32 +234,31 @@ public final class SetupActivity extends Activity {
                         org.itv.capability.Capability.OVERSCAN, "apply", args);
                 if (r.isOk()) {
                     overscan.setValue(next + "%");
-                    overscan.setSubtitle("当前 " + next + "%");
+                    overscan.setHint("当前 " + next + "%");
                     Itv.applyOverscan(SetupActivity.this, root);
                 } else {
                     osd.toast(r.message);
                 }
             }
         });
-        SettingRow.addSpaced(col, overscan, 12);
-        SettingRow next = actionRow(col, "继续", "下一步：完成", new View.OnClickListener() {
+        SettingsGroup group = new SettingsGroup(this, null);
+        group.add(overscan);
+        col.addView(group, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        SettingRow next = actionRow("继续", "下一步：完成", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 next();
             }
         });
-        focusNext = next;
         return next;
     }
 
-    private View focusNext;
-
-    private View stepDone(LinearLayout col) {
-        col.addView(Itv.text(this, "准备就绪", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-        SettingRow.addSpaced(col, Itv.text(this,
-                "桌面、应用商店、网络与系统设置已就绪。按 OK 进入桌面。",
-                Itv.SP_SUBTITLE, Itv.COLOR_TEXT2, false), 18);
-        return actionRow(col, "进入桌面", "完成首启向导", new View.OnClickListener() {
+    private View stepDone() {
+        heading("准备就绪");
+        body("桌面、应用商店、网络与系统设置已就绪。按 OK 进入桌面。", Itv.COLOR_TEXT2);
+        return actionRow("进入桌面", "完成首启向导", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 ItvRuntime.get().prefs().edit().putInt(ItvRuntime.KEY_SETUP_DONE, 1).apply();

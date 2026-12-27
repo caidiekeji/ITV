@@ -13,7 +13,7 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 | 开机动画（FR-14 ≤2s） | ✅ `bootanimation.zip` 1920×1080@30fps 54 帧 = 1.80s，STORED、固定时间戳；已打进系统镜像 `/system/media/bootanimation.zip`（启动后哈希校验）；**逐帧播放未在真机验证** |
 | Capability 核心 + Provider 链 + 降级矩阵 | ✅ 实现；主机 JVM 测试 40 项全过（含 SvgPathParser 7 项），行覆盖 92.7%（阈值 70%） |
 | Python 主机工具单测 | ✅ probe/route/repack/ota/store/gates/bringup/packaging/flash 等，合成夹具 |
-| 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；条目全部 `verified:false`（未校验不上架） |
+| 应用商店 catalog（24 个种子条目） | ✅ 签名校验通过；其中 2 个已 `verified:true`（kodi x86、nextplayer x86_64），22 个 pending；未校验不上架 |
 | 主机侧工具 | ✅ itv-probe / route / compat / repack / ota-pack / flash / diag / sizegate / packaging / bringup |
 | device/itv 四家 21 个 SoC 配置层 + template + common | ✅ 已生成（**参考配置，未在真机验证**） |
 | OTA 包（kind=app） | ✅ 签名并自校验；设备端恢复需系统签名/真机验证 |
@@ -29,7 +29,7 @@ Legacy Kit（Android 4.0+）+ 主机侧工具链（probe / route / repack / ota 
 # 依赖：JDK 17、Android build-tools 34.0.0（aapt2/d8/zipalign/apksigner）、platform android-28、python3、openssl、e2fsprogs
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_SDK_ROOT=/path/to/sdk        # 含 build-tools/34.0.0 与 platforms/android-28/android.jar
-bash scripts/load_keys.sh                    # 解码测试用签名私钥（keys/*.pem.b64）
+bash scripts/load_keys.sh                    # 仅解码测试用签名私钥（keys/*.pem.b64）；发布签名走仓库外密钥
 
 python3 android/build/gen_icons.py           # design/icons/*.svg -> PathIcons.java + mipmap PNG（需 javac）
 python3 android/build/build_android.py       # -> out/apk/*.apk + out/apk/index.json
@@ -55,7 +55,7 @@ android/
   patches/         patch 队列策略（当前 0 个 patch 文件）
   tools/itv/       主机工具（Python 标准库）
 store/             商店 catalog（catalog.json / catalog.sig / apps/*.json / cdn.json）
-keys/              测试签名密钥（私有 PEM 以 .pem.b64 入库，CI 解码；非生产密钥）
+keys/              测试签名密钥（私有 PEM 以 .pem.b64 入库，CI 解码；**非生产密钥**，发布签名必须用仓库外私钥）
 docs/              文档
 tests/             Python 单测 + Java 主机测试
 scripts/           load_keys.sh / run_java_tests.sh / sync_aosp_assets.py / render_preview.py

@@ -41,6 +41,6 @@ Android 侧 Provider 实现（`org.itv.capability.android`）：
 | ITVMaintainerLegacy | org.itv.legacy.maintainer | 14 | Legacy 维护 |
 | ITVDiagLegacy | org.itv.legacy.diag | 14 | Legacy 诊断 |
 
-ITVUi（`org.itv.ui`）：`FocusFrame`（tvOS 浮起放大：卡片/5:3 图标 1.08x + 12dp 阴影，焦点白细边由组件绘制）、`CardPoster`（256×144dp 16:9 纯色光场海报）、`CardBanner`、`AppIconView`（160×96dp 5:3 tvOS 图标，仅焦点浮现名称）、
-`RowList`、`SettingRow`、`OptionRow`、`StateView`（加载/空/错误/内容四态）、`Osd`、`NoSignalView`。
+ITVUi（`org.itv.ui`）：`FocusFrame`（tvOS 浮起放大：卡片/5:3 图标 1.08x + 12dp 阴影）、`CardPoster`（256×144dp 16:9 纯色光场海报）、`AppIconView`（160×96dp 5:3 tvOS 图标，仅焦点浮现名称）、
+`RowList`、`SettingsPage`（Apple tvOS Settings 页面骨架：整页居中标题 + 左栏大圆角方形图标/页面名/当前焦点行描述 + 右栏胶囊行列表；宽度 <900dp 自动塌缩为单列并把描述内联到行下）、`SettingsGroup`（可选灰色组头 + 行容器）、`SettingRow`（tvOS 列表行：左 30dp 彩色圆角方形图标 + 标题 + 右值 + chevron；聚焦时整行变白色板并转为深色文字，描述移入左栏）、`StateView`（加载/空/错误/内容四态）、`Osd`、`NoSignalView`。
 资源全部程序化，不引用 `R`；图标为 PNG 多密度（48-192px），无 VectorDrawable。

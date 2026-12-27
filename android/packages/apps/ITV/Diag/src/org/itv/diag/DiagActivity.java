@@ -6,8 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Choreographer;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.TextView;
 
 import org.itv.capability.Probe;
 import org.itv.capability.TierCalculator;
@@ -15,7 +14,8 @@ import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
-import org.itv.ui.StateView;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,11 +24,15 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Diagnostics UI (FR-21): probe summary, frame-time P50/P95, zip export <=3s, sanitized. */
+/**
+ * Diagnostics UI (FR-21): probe summary, frame-time P50/P95, zip export <=3s, sanitized.
+ *
+ * <p>tvOS Settings page: hero squircle on the left, grouped pill rows on the right.
+ */
 public final class DiagActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private LinearLayout col;
+    private SettingsPage page;
     private Osd osd;
     private long p50 = -1;
     private long p95 = -1;
@@ -43,14 +47,9 @@ public final class DiagActivity extends Activity {
         ItvRuntime.init(this);
         Itv.setupWindow(this);
         ItvRuntime.get().attach(this);
-        ScrollView sv = new ScrollView(this);
-        Itv.ambient(sv);
-        col = SettingRow.container(this);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
-        Itv.applyOverscan(this, sv);
+        page = new SettingsPage(this, "pulse", "诊断", Itv.TONE_PINK,
+                "硬件能力快照、帧耗时统计与脱敏诊断包。");
+        SettingsPage.install(this, page);
         osd = Osd.attach(this);
         render();
         sampleFrames();
@@ -103,58 +102,53 @@ public final class DiagActivity extends Activity {
     }
 
     private void render() {
-        col.removeAllViews();
+        page.content().removeAllViews();
         Probe p = ItvRuntime.get().probe();
         if (showingJson) {
-            col.addView(Itv.text(this, "itv_probe.json", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
-            android.widget.TextView body = Itv.text(this, prettyProbe(p), Itv.SP_BODY, Itv.COLOR_TEXT2, false);
-            body.setTextIsSelectable(true);
-            SettingRow.addSpaced(col, body, 14);
-            SettingRow back = new SettingRow(this, "返回", "");
-            back.fullWidth();
-            back.setValue("");
-            back.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    showingJson = false;
-                    render();
-                }
-            });
-            SettingRow.addSpaced(col, back, 10);
-            back.requestFocus();
+            renderJson(p);
             return;
         }
 
-        col.addView(Itv.titleRow(this, "pulse", "诊断"));
-        SettingRow.addSpaced(col, Itv.spacer(this, 10), 0);
-        addRow("设备", p.socVendor() + " · " + p.socModel() + " · Android " + p.androidRelease()
+        SettingsGroup device = new SettingsGroup(this, "设备");
+        addRow(device, "设备", p.socVendor() + " · " + p.socModel() + " · Android " + p.androidRelease()
                 + " (API " + p.api() + ")", "Tier T" + TierCalculator.tier(p) + " · 内核 " + p.kernel(), null);
-        addRow("解码能力", "h264=" + p.decoder("h264") + " hevc=" + p.decoder("hevc")
+        addRow(device, "解码能力", "h264=" + p.decoder("h264") + " hevc=" + p.decoder("hevc")
                 + " av1=" + p.decoder("av1") + " 4k60=" + p.decoder("max_4k60"), "", null);
-        addRow("显示", "模式 " + p.displayModes() + " · HDR " + p.hdrModes(), "", null);
-        addRow("输入", "TIF=" + p.tif() + " · CEC=" + p.cec() + " · HDMI 口 " + p.hdmiPorts(), "", null);
-        addRow("帧耗时采样", "P50 / P95（最近 " + frameCount + " 帧）",
-                p50 < 0 ? "采样中…" : (p50 + " ms / " + p95 + " ms"), null);
-        addRow("最近导出", "脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位", exportLine, null);
+        addRow(device, "显示", "模式 " + p.displayModes() + " · HDR " + p.hdrModes(), "", null);
+        addRow(device, "输入", "TIF=" + p.tif() + " · CEC=" + p.cec() + " · HDMI 口 " + p.hdmiPorts(), "", null);
+        page.add(device);
 
-        SettingRow export = addRow("download", "导出诊断包", "zip 目标 ≤3 秒：probe + 日志 + 性能", "", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                doExport();
-            }
-        });
+        SettingsGroup perf = new SettingsGroup(this, "性能");
+        addRow(perf, "帧耗时采样", "P50 / P95（最近 " + frameCount + " 帧）",
+                p50 < 0 ? "采样中…" : (p50 + " ms / " + p95 + " ms"), null);
+        addRow(perf, "最近导出", "脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位", exportLine, null);
+        page.add(perf);
+
+        SettingsGroup tools = new SettingsGroup(this, "工具");
+        SettingRow export = addRow(tools, "导出诊断包", "zip 目标 ≤3 秒：probe + 日志 + 性能", "",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        doExport();
+                    }
+                });
         if (!initialFocusDone) {
             initialFocusDone = true;
-            export.requestFocus();
+            export.post(new Runnable() {
+                @Override
+                public void run() {
+                    export.requestFocus();
+                }
+            });
         }
-        addRow("inbox", "查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", "", new View.OnClickListener() {
+        addRow(tools, "查看 itv_probe.json", "完整能力快照（提交 issue 时附上）", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showingJson = true;
                 render();
             }
-        });
-        addRow("重新采样帧耗时", "约 0.5 秒", "", new View.OnClickListener() {
+        }).setChevron(true);
+        addRow(tools, "重新采样帧耗时", "约 0.5 秒", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 sampleDone = false;
@@ -163,20 +157,44 @@ public final class DiagActivity extends Activity {
                 sampleFrames();
             }
         });
+        page.add(tools);
     }
 
-    private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        return addRow(null, title, subtitle, value, click);
+    private void renderJson(Probe p) {
+        TextView title = Itv.text(this, "itv_probe.json", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
+        title.setIncludeFontPadding(false);
+        page.addView(title, 12);
+        TextView body = Itv.text(this, prettyProbe(p), Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+        body.setTextIsSelectable(true);
+        body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Itv.SP_SMALL);
+        page.addView(body, 18);
+
+        SettingsGroup group = new SettingsGroup(this, null);
+        SettingRow back = new SettingRow(this, "返回", "回到诊断概览。", "", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showingJson = false;
+                render();
+            }
+        });
+        group.add(back);
+        page.add(group);
+        back.post(new Runnable() {
+            @Override
+            public void run() {
+                back.requestFocus();
+            }
+        });
     }
 
-    private SettingRow addRow(String icon, String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, icon, title, subtitle);
-        row.fullWidth();
+    private SettingRow addRow(SettingsGroup group, String title, String hint, String value,
+                               View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, title, hint);
         row.setValue(value);
         if (click != null) {
             row.setOnClickListener(click);
         }
-        SettingRow.addSpaced(col, row, 10);
+        group.add(row);
         return row;
     }
 

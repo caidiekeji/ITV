@@ -10,6 +10,11 @@ import android.view.View;
  * Path-drawn vector icon (PRD §9: PNG multi-density or Path self-drawing; VectorDrawable is
  * banned for Android 4.x compatibility). Geometry comes from design/icons/ui/*.svg through
  * the generated {@link PathIcons} table; colour is tinted at runtime with currentColor semantics.
+ *
+ * <p>The view is always a square of {@code sizeDp}. {@link #drawCentered} draws the glyph so its
+ * stroked ink (not the 24x24 viewBox) is centred on a given point: several icons have ink that is
+ * taller/wider than the grid (gear 20.4, network 12.35 tall, chevron right of centre) and a plain
+ * centred box left them visibly off-centre inside cards.
  */
 public final class IconView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -26,6 +31,42 @@ public final class IconView extends View {
         paint.setStrokeWidth(PathIcons.STROKE_WIDTH);
         setColor(color);
         setIcon(iconName);
+        Itv.noFocusHighlight(this);
+    }
+
+    /** 24-grid optical shift that puts the stroked ink centre on the square box centre. */
+    float[] inkShift() {
+        return IconInk.shiftFor(path, PathIcons.STROKE_WIDTH);
+    }
+
+    /** Size in pixels of the square box this icon is measured/drawn in. */
+    int sizePx() {
+        return sizePx;
+    }
+
+    /**
+     * Draws the glyph with its stroked ink centred on ({@code centerX}, {@code centerY}) in the
+     * canvas' current coordinate space: the glyph is shifted by {@link IconInk} and scaled so the
+     * 24-grid square is {@code 24 * scale} pixels. The view's own layout position is ignored, so
+     * cards can centre glyphs on their artwork rectangle (e.g. AppIconView's optical 54%/50%).
+     */
+    void drawCentered(Canvas canvas, float centerX, float centerY, float scale) {
+        if (path == null) {
+            return;
+        }
+        float[] shift = inkShift();
+        float s = PathIcons.VIEWBOX * scale;
+        canvas.save();
+        canvas.translate(centerX - s / 2f, centerY - s / 2f);
+        canvas.scale(scale, scale);
+        canvas.translate(shift[0], shift[1]);
+        canvas.drawPath(path, paint);
+        canvas.restore();
+    }
+
+    /** Default scale for a square box of {@code boxPx} pixels. */
+    float defaultScale() {
+        return sizePx / (float) PathIcons.VIEWBOX;
     }
 
     public void setColor(int color) {
@@ -78,14 +119,6 @@ public final class IconView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (path == null) {
-            return;
-        }
-        float scale = sizePx / (float) PathIcons.VIEWBOX;
-        canvas.save();
-        canvas.translate((sizePx - PathIcons.VIEWBOX * scale) / 2f, (sizePx - PathIcons.VIEWBOX * scale) / 2f);
-        canvas.scale(scale, scale);
-        canvas.drawPath(path, paint);
-        canvas.restore();
+        drawCentered(canvas, sizePx / 2f, sizePx / 2f, defaultScale());
     }
 }

@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -24,6 +25,8 @@ import org.itv.ui.Osd;
 import org.itv.ui.PathIcons;
 import org.itv.ui.RowList;
 import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 import org.itv.ui.StateView;
 
 import java.io.File;
@@ -37,6 +40,9 @@ import java.util.concurrent.Executors;
 /**
  * ITV Store (FR-15 / §7): ad-free, account-free, signed static catalog, pinned HTTPS,
  * SHA-256 + APK signer certificate check before install. Incompatible entries never show.
+ *
+ * <p>The browse surface keeps the tvOS shelf layout (full-bleed 16:9 posters); the detail page
+ * uses the Settings page shell — artwork on the left, grouped pill rows on the right.
  */
 public final class StoreActivity extends Activity {
     private static final int REQ_IMPORT = 41;
@@ -139,25 +145,29 @@ public final class StoreActivity extends Activity {
         Context0 c = new Context0(this);
         ScrollView sv = new ScrollView(this);
         Itv.ambient(sv);
-        LinearLayout col = SettingRow.container(this);
-        Itv.allowOverflow(col);
         Itv.allowOverflow(sv);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
+        LinearLayout col = Itv.column(this);
+        col.setPadding(Itv.dp(this, Itv.PAGE_PAD_X), Itv.dp(this, Itv.PAGE_PAD_Y),
+                Itv.dp(this, Itv.PAGE_PAD_X), Itv.dp(this, Itv.PAGE_PAD_Y));
         sv.addView(col, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout title = Itv.titleRow(this, "bag", "商店");
+        // Centred page title, same language as the settings pages.
+        TextView title = Itv.text(this, "商店", Itv.SP_PAGE, Itv.COLOR_TEXT, true);
+        title.setGravity(Gravity.CENTER);
+        title.setIncludeFontPadding(false);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.bottomMargin = Itv.dp(this, 8);
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = Itv.dp(this, 6);
         col.addView(title, tlp);
+
         TextView sub = Itv.text(this,
                 "无广告 · 无账号 · 已校验 " + visible.size() + " 款 · 目录时间 " + catalog.generatedAt,
                 Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+        sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = Itv.dp(this, 6);
-        slp.bottomMargin = Itv.dp(this, 12);
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = Itv.dp(this, 16);
         col.addView(sub, slp);
 
         if (visible.isEmpty()) {
@@ -166,15 +176,19 @@ public final class StoreActivity extends Activity {
             IconView emptyIcon = PathIcons.view(this, "inbox", 40, Itv.COLOR_TEXT2);
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ilp.gravity = Gravity.CENTER_HORIZONTAL;
             ilp.topMargin = Itv.dp(this, 36);
             ilp.bottomMargin = Itv.dp(this, 14);
             col.addView(emptyIcon, ilp);
-            col.addView(Itv.text(this, "商店暂无可用应用", Itv.SP_TITLE, Itv.COLOR_TEXT, true));
+            TextView emptyTitle = Itv.text(this, "商店暂无可用应用", Itv.SP_TITLE, Itv.COLOR_TEXT, true);
+            emptyTitle.setGravity(Gravity.CENTER);
+            col.addView(emptyTitle);
             TextView hint = Itv.text(this,
                     "目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。",
                     Itv.SP_BODY, Itv.COLOR_TEXT2, false);
+            hint.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             hlp.topMargin = Itv.dp(this, 10);
             hlp.bottomMargin = Itv.dp(this, 24);
             col.addView(hint, hlp);
@@ -234,9 +248,9 @@ public final class StoreActivity extends Activity {
     }
 
     private SettingRow addImportRow(LinearLayout col) {
-        SettingRow row = new SettingRow(this, "从 U 盘导入目录", "选择目录包 zip（含 catalog.json + catalog.sig）");
-        row.fullWidth();
-        row.setValue("");
+        SettingsGroup group = new SettingsGroup(this, "目录");
+        SettingRow row = new SettingRow(this, "从 U 盘导入目录",
+                "选择目录包 zip（含 catalog.json + catalog.sig）。");
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -250,7 +264,9 @@ public final class StoreActivity extends Activity {
                 }
             }
         });
-        SettingRow.addSpaced(col, row, 10);
+        group.add(row);
+        col.addView(group, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return row;
     }
 
@@ -287,31 +303,26 @@ public final class StoreActivity extends Activity {
 
     private void showDetail(final StoreCatalog.App a) {
         detailApp = a;
-        ScrollView sv = new ScrollView(this);
-        Itv.ambient(sv);
-        LinearLayout col = SettingRow.container(this);
-        Itv.allowOverflow(col);
-        Itv.allowOverflow(sv);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        col.addView(Itv.text(this, a.name, Itv.SP_TITLE, Itv.COLOR_TEXT, true));
         int installed = StoreCatalog.installedVersion(this, a.pkg);
         boolean upToDate = installed >= a.versionCode && installed > 0;
         String status = installed < 0 ? "未安装" : (upToDate ? "已安装 v" + installed : "可更新（已装 v" + installed + "）");
-        SettingRow.addSpaced(col, Itv.text(this, a.pkg + " · v" + a.versionName + " · " + status,
-                Itv.SP_BODY, Itv.COLOR_TEXT2, false), 14);
 
-        SettingRow.addSpaced(col, info("分类", categoryLabel(a.category)), 8);
-        SettingRow.addSpaced(col, info("大小", String.format(Locale.US, "%.2f MB", a.size / 1024.0 / 1024.0)), 8);
-        SettingRow.addSpaced(col, info("最低系统", "Android API " + a.minSdk), 8);
-        SettingRow.addSpaced(col, info("支持 ABI", a.abis.isEmpty() ? "通用" : a.abis.toString()), 8);
-        SettingRow.addSpaced(col, info("SHA-256", a.sha256.substring(0, 16) + "…"), 8);
+        SettingsPage page = new SettingsPage(this, null, a.name, Itv.TONE_GREEN, status);
+        CardPoster poster = new CardPoster(this, a.name, categoryLabel(a.category), null, a.pkg);
+        page.setHero(poster, 320, 180);
 
+        SettingsGroup info = new SettingsGroup(this, "应用信息");
+        infoRow(info, "版本", a.pkg + " · v" + a.versionName);
+        infoRow(info, "分类", categoryLabel(a.category));
+        infoRow(info, "大小", String.format(Locale.US, "%.2f MB", a.size / 1024.0 / 1024.0));
+        infoRow(info, "最低系统", "Android API " + a.minSdk);
+        infoRow(info, "支持 ABI", a.abis.isEmpty() ? "通用" : a.abis.toString());
+        infoRow(info, "SHA-256", a.sha256.substring(0, 16) + "…");
+        page.add(info);
+
+        SettingsGroup actions = new SettingsGroup(this, null);
         final SettingRow install = new SettingRow(this, upToDate ? "打开" : "安装",
-                upToDate ? "启动已安装应用" : "下载后校验 SHA-256、包名与 APK 签名证书");
-        install.fullWidth();
+                upToDate ? "启动已安装应用。" : "下载后校验 SHA-256、包名与 APK 签名证书。");
         install.setTag(upToDate ? "btn-store-open" : "btn-store-install");
         install.setValue(upToDate ? "按 OK 打开" : "按 OK 安装");
         install.setOnClickListener(new View.OnClickListener() {
@@ -325,20 +336,24 @@ public final class StoreActivity extends Activity {
                 }
             }
         });
-        SettingRow.addSpaced(col, install, 14);
-
-        SettingRow back = new SettingRow(this, "返回列表", "");
-        back.fullWidth();
+        actions.add(install);
+        SettingRow back = new SettingRow(this, "返回列表", "回到商店首页。");
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showHome();
             }
         });
-        SettingRow.addSpaced(col, back, 10);
+        actions.add(back);
+        page.add(actions);
 
-        state.showReady(sv);
-        install.requestFocus();
+        state.showReady(page);
+        install.post(new Runnable() {
+            @Override
+            public void run() {
+                install.requestFocus();
+            }
+        });
     }
 
     private void openInstalled(String pkg) {
@@ -359,12 +374,11 @@ public final class StoreActivity extends Activity {
         }
     }
 
-    private SettingRow info(String title, String value) {
+    private void infoRow(SettingsGroup group, String title, String value) {
         SettingRow row = new SettingRow(this, title, null);
-        row.fullWidth();
         row.setValue(value);
-        row.setFocusable(false);
-        return row;
+        row.setStatic(true);
+        group.add(row);
     }
 
     private void installApp(final StoreCatalog.App a, final SettingRow row) {
@@ -542,9 +556,11 @@ public final class StoreActivity extends Activity {
                             if (n.endsWith("/")) {
                                 continue;
                             }
-                            if (n.equals("catalog.json") || n.endsWith("/catalog.json")) {
+                            // Exact top-level names only: a shadow catalog.json inside a nested dir
+                            // must never be accepted as the signed catalog.
+                            if (n.equals("catalog.json")) {
                                 cat = readZipBounded(zis, StorePolicy.MAX_CATALOG_BYTES, false);
-                            } else if (n.equals("catalog.sig") || n.endsWith("/catalog.sig")) {
+                            } else if (n.equals("catalog.sig")) {
                                 sig = readZipBounded(zis, 65536, false);
                             }
                         }
@@ -554,12 +570,8 @@ public final class StoreActivity extends Activity {
                         if (!ok) {
                             msg = "U 盘目录签名无效，已拒绝导入（需包含 catalog.json 与 catalog.sig）";
                         } else {
-                            FileOutputStream fo = new FileOutputStream(new File(getFilesDir(), "catalog_import.json"));
-                            fo.write(cat);
-                            fo.close();
-                            FileOutputStream fs = new FileOutputStream(new File(getFilesDir(), "catalog_import.sig"));
-                            fs.write(sig);
-                            fs.close();
+                            writeImportFile("catalog_import.json", cat);
+                            writeImportFile("catalog_import.sig", sig);
                             msg = "目录导入成功，已重新加载";
                         }
                     } catch (Throwable t) {
@@ -575,6 +587,15 @@ public final class StoreActivity extends Activity {
                     });
                 }
             });
+        }
+    }
+
+    private void writeImportFile(String name, byte[] data) throws Exception {
+        FileOutputStream fo = new FileOutputStream(new File(getFilesDir(), name));
+        try {
+            fo.write(data);
+        } finally {
+            fo.close();
         }
     }
 

@@ -3,7 +3,6 @@ package org.itv.settings;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Build;
@@ -14,11 +13,9 @@ import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 
 import org.itv.capability.Capability;
 import org.itv.capability.DegradationMatrix;
-import org.itv.capability.Keymap;
 import org.itv.capability.Probe;
 import org.itv.capability.Result;
 import org.itv.capability.TierCalculator;
@@ -27,6 +24,8 @@ import org.itv.capability.android.ItvRuntime;
 import org.itv.ui.Itv;
 import org.itv.ui.Osd;
 import org.itv.ui.SettingRow;
+import org.itv.ui.SettingsGroup;
+import org.itv.ui.SettingsPage;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,11 +33,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Section detail. Every hardware-dependent row is gated by DegradationMatrix: a missing
- * capability hides the row instead of showing an option that fails (PRD L3).
+ * Section detail (one of the eight hub categories).
+ *
+ * <p>Same tvOS page shell as the hub: hero squircle on the left, flat pill rows on the right.
+ * Every hardware-dependent row is gated by DegradationMatrix: a missing capability hides the row
+ * instead of showing an option that fails (PRD L3).
  */
 public final class SectionActivity extends Activity {
-    private LinearLayout col;
+    private SettingsPage page;
     private Osd osd;
     private String section;
 
@@ -50,14 +52,9 @@ public final class SectionActivity extends Activity {
         ItvRuntime.get().attach(this);
         section = getIntent().getStringExtra("section");
 
-        ScrollView sv = new ScrollView(this);
-        Itv.ambient(sv);
-        col = SettingRow.container(this);
-        col.setPadding(Itv.dp(this, 48), Itv.dp(this, 28), Itv.dp(this, 48), Itv.dp(this, 36));
-        sv.addView(col, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
-        Itv.applyOverscan(this, sv);
+        page = new SettingsPage(this, SettingsActivity.glyphFor(section), sectionTitle(),
+                SettingsActivity.toneFor(section), "本页设置会立即生效。");
+        SettingsPage.install(this, page);
         osd = Osd.attach(this);
         render();
     }
@@ -65,19 +62,13 @@ public final class SectionActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (col != null) {
+        if (page != null) {
             render();
         }
     }
 
     private void render() {
-        col.removeAllViews();
-        android.widget.TextView title = Itv.text(this, sectionTitle(), Itv.SP_TITLE, Itv.COLOR_TEXT, true);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.bottomMargin = Itv.dp(this, 16);
-        col.addView(title, tlp);
-
+        page.content().removeAllViews();
         if ("network".equals(section)) {
             buildNetwork();
         } else if ("display".equals(section)) {
@@ -95,7 +86,7 @@ public final class SectionActivity extends Activity {
         } else if ("developer".equals(section)) {
             buildDeveloper();
         }
-        postFocus();
+        focusFirst();
     }
 
     private String sectionTitle() {
@@ -107,27 +98,25 @@ public final class SectionActivity extends Activity {
         return "设置";
     }
 
-    private SettingRow addRow(String title, String subtitle, String value, View.OnClickListener click) {
-        SettingRow row = new SettingRow(this, title, subtitle);
-        row.fullWidth();
+    /** Adds a row to the current group. */
+    private SettingRow addRow(SettingsGroup group, String title, String hint, String value,
+                               View.OnClickListener click) {
+        SettingRow row = new SettingRow(this, title, hint);
         row.setValue(value);
         if (click != null) {
             row.setOnClickListener(click);
         }
-        SettingRow.addSpaced(col, row, 10);
+        group.add(row);
         return row;
     }
 
-    private void postFocus() {
-        col.post(new Runnable() {
+    private void focusFirst() {
+        page.post(new Runnable() {
             @Override
             public void run() {
-                for (int i = 0; i < col.getChildCount(); i++) {
-                    View v = col.getChildAt(i);
-                    if (v instanceof SettingRow) {
-                        v.requestFocus();
-                        return;
-                    }
+                View f = page.firstFocusable();
+                if (f != null) {
+                    f.requestFocus();
                 }
             }
         });
@@ -135,10 +124,11 @@ public final class SectionActivity extends Activity {
 
     // ---------------- network ----------------
     private void buildNetwork() {
-        addRow("连接状态", "当前活动网络", online() ? "已联网" : "离线", null);
+        SettingsGroup group = new SettingsGroup(this, "连接");
+        addRow(group, "连接状态", "当前活动网络。", online() ? "已联网" : "离线", null).setStatic(true);
         Probe p = ItvRuntime.get().probe();
         if (DegradationMatrix.isSettingVisible("settings.net.wifi", p)) {
-            addRow("Wi-Fi 与无线网络", "打开无线网络面板连接或切换热点", "" , new View.OnClickListener() {
+            addRow(group, "Wi-Fi 与无线网络", "打开无线网络面板连接或切换热点。", "", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     try {
@@ -147,13 +137,13 @@ public final class SectionActivity extends Activity {
                         osd.toast("无法打开 Wi-Fi 设置");
                     }
                 }
-            });
+            }).setChevron(true);
         }
         if (DegradationMatrix.isSettingVisible("settings.net.ethernet", p)) {
-            addRow("以太网", "有线网络由系统管理", ethernetUp() ? "已连接" : "未连接", null);
+            addRow(group, "以太网", "有线网络由系统管理。", ethernetUp() ? "已连接" : "未连接", null);
         }
         if (DegradationMatrix.isSettingVisible("settings.net.bluetooth", p)) {
-            addRow("蓝牙", "打开系统蓝牙设置", "", new View.OnClickListener() {
+            addRow(group, "蓝牙", "打开系统蓝牙设置。", "", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     try {
@@ -162,9 +152,13 @@ public final class SectionActivity extends Activity {
                         osd.toast("无法打开蓝牙设置");
                     }
                 }
-            });
+            }).setChevron(true);
         }
-        addRow("说明", "断网时桌面仍可用，仅右上角显示离线标记", "", null);
+        page.add(group);
+
+        SettingsGroup note = new SettingsGroup(this, "说明");
+        addRow(note, "断网时桌面仍可用", "仅右上角显示离线标记，其余功能照常。", "", null).setStatic(true);
+        page.add(note);
     }
 
     private boolean online() {
@@ -195,9 +189,11 @@ public final class SectionActivity extends Activity {
     // ---------------- display ----------------
     private void buildDisplay() {
         final Probe p = ItvRuntime.get().probe();
+        SettingsGroup group = new SettingsGroup(this, "画面");
         if (DegradationMatrix.isSettingVisible("settings.display.mode", p)) {
             final List<String> modes = p.displayModes();
-            final SettingRow row = addRow("显示模式", "按 OK 切换，仅列出设备报告的模式", currentMode(modes), null);
+            final SettingRow row = addRow(group, "显示模式", "按 OK 切换，仅列出设备报告的模式。",
+                    currentMode(modes), null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -220,10 +216,15 @@ public final class SectionActivity extends Activity {
             });
         }
         if (DegradationMatrix.isSettingVisible("settings.display.hdr", p)) {
-            addRow("HDR", "由屏幕与解码器协商（只读）", join(p.hdrModes()), null);
+            addRow(group, "HDR", "由屏幕与解码器协商（只读）。", join(p.hdrModes()), null);
         }
+        page.add(group);
+
+        SettingsGroup ui = new SettingsGroup(this, "界面");
         if (DegradationMatrix.isSettingVisible("settings.display.overscan", p)) {
-            final SettingRow row = addRow("界面安全边距", "仅对 ITV 界面内缩生效（第三方视频应用不受影响）：0 / 3 / 5 / 8%", ItvRuntime.get().overscanPercent() + "%", null);
+            final SettingRow row = addRow(ui, "界面安全边距",
+                    "仅对 ITV 界面内缩生效（第三方视频应用不受影响）：0 / 3 / 5 / 8%。",
+                    ItvRuntime.get().overscanPercent() + "%", null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -240,7 +241,8 @@ public final class SectionActivity extends Activity {
                     Result r = ItvRuntime.get().invoke(Capability.OVERSCAN, "apply", args);
                     if (r.isOk()) {
                         row.setValue(next + "%");
-                        Itv.applyOverscan(SectionActivity.this, getWindow().getDecorView().findViewById(android.R.id.content));
+                        Itv.applyOverscan(SectionActivity.this,
+                                getWindow().getDecorView().findViewById(android.R.id.content));
                     } else {
                         osd.toast(r.message);
                     }
@@ -248,13 +250,14 @@ public final class SectionActivity extends Activity {
             });
         }
         if (DegradationMatrix.isSettingVisible("settings.display.screensaver", p)) {
-            final int[] steps = {0, 5, 10, 30};
-            final SettingRow row = addRow("信号源待机黑屏", "信号源播放无操作后自动黑屏，按任意键唤醒",
+            final SettingRow row = addRow(ui, "信号源待机黑屏",
+                    "信号源播放无操作后自动黑屏，按任意键唤醒。",
                     screensaverLabel(), null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     int cur = ItvRuntime.get().prefs().getInt(ItvRuntime.KEY_SCREENSAVER, 5);
+                    int[] steps = {0, 5, 10, 30};
                     int next = steps[0];
                     for (int i = 0; i < steps.length; i++) {
                         if (steps[i] == cur) {
@@ -266,6 +269,7 @@ public final class SectionActivity extends Activity {
                 }
             });
         }
+        page.add(ui);
     }
 
     private String screensaverLabel() {
@@ -284,7 +288,9 @@ public final class SectionActivity extends Activity {
     // ---------------- sound ----------------
     private void buildSound() {
         final Probe p = ItvRuntime.get().probe();
-        final SettingRow vol = addRow("输出音量", "媒体音量（与系统音量同步，0–100%）", volumePercent() + "%", null);
+        SettingsGroup group = new SettingsGroup(this, "音频");
+        final SettingRow vol = addRow(group, "输出音量", "媒体音量（与系统音量同步，0–100%）。",
+                volumePercent() + "%", null);
         vol.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -308,7 +314,8 @@ public final class SectionActivity extends Activity {
             for (int i = 0; i < codecs.size(); i++) {
                 all[i + 1] = codecs.get(i);
             }
-            final SettingRow row = addRow("HDMI 音频编码偏好", "列出硬件探测支持的编码；路由由系统音频策略执行",
+            final SettingRow row = addRow(group, "HDMI 音频编码偏好",
+                    "列出硬件探测支持的编码；路由由系统音频策略执行。",
                     passthroughValue(), null);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -342,7 +349,8 @@ public final class SectionActivity extends Activity {
                 }
             });
         }
-        final SettingRow muteRow = addRow("媒体静音", "静音或恢复电视媒体音量", isMuted() ? "已静音" : "正常输出", null);
+        final SettingRow muteRow = addRow(group, "媒体静音", "静音或恢复电视媒体音量。",
+                isMuted() ? "已静音" : "正常输出", null);
         muteRow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -359,6 +367,7 @@ public final class SectionActivity extends Activity {
                 muteRow.setValue(isMuted() ? "已静音" : "正常输出");
             }
         });
+        page.add(group);
     }
 
     private String passthroughValue() {
@@ -383,17 +392,19 @@ public final class SectionActivity extends Activity {
 
     // ---------------- storage ----------------
     private void buildStorage() {
+        SettingsGroup group = new SettingsGroup(this, "存储");
         try {
             StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
             long total = sf.getTotalBytes();
             long free = sf.getAvailableBytes();
-            addRow("内部存储", "数据分区", fmtGb(free) + " 可用 / " + fmtGb(total), null);
+            addRow(group, "内部存储", "数据分区可用容量。", fmtGb(free) + " 可用 / " + fmtGb(total), null);
         } catch (Throwable t) {
-            addRow("内部存储", "读取失败", "未知", null);
+            addRow(group, "内部存储", "读取失败。", "未知", null);
         }
         if (DegradationSettings.visible("settings.storage.usb", ItvRuntime.get().probe())) {
-            addRow("USB 存储", "U 盘导入商店目录 / 升级包", "由系统挂载", null);
+            addRow(group, "USB 存储", "U 盘导入商店目录 / 升级包。", "由系统挂载", null);
         }
+        page.add(group);
     }
 
     private static String fmtGb(long bytes) {
@@ -403,9 +414,13 @@ public final class SectionActivity extends Activity {
     // ---------------- apps ----------------
     private void buildApps() {
         List<AppRepository.Entry> apps = AppRepository.load(this);
-        addRow("已安装应用", "共 " + apps.size() + " 个可启动应用", "", null);
+        SettingsGroup group = new SettingsGroup(this, "已安装应用");
+        addRow(group, "应用总数", "本机可启动的应用数量。", apps.size() + " 个", null);
+        page.add(group);
+
+        SettingsGroup list = new SettingsGroup(this, null);
         for (final AppRepository.Entry e : apps) {
-            SettingRow row = addRow(e.label, e.pkg, "详情", new View.OnClickListener() {
+            SettingRow row = addRow(list, e.label, e.pkg, "详情", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     try {
@@ -417,42 +432,54 @@ public final class SectionActivity extends Activity {
                     }
                 }
             });
+            row.setChevron(true);
             row.setTag(e.pkg);
+        }
+        if (list.size() > 0) {
+            page.add(list);
         }
     }
 
     // ---------------- system ----------------
     private void buildSystem() {
         Probe p = ItvRuntime.get().probe();
-        SettingRow ota = addRow("系统更新", "检查、校验并安装系统或 ITV 应用升级包", currentSystemVersion(), new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openExplicit("org.itv.ota", "org.itv.ota.OtaActivity");
-            }
-        });
+        SettingsGroup group = new SettingsGroup(this, "系统");
+        SettingRow ota = addRow(group, "系统更新", "检查、校验并安装系统或 ITV 应用升级包。",
+                currentSystemVersion(), new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openExplicit("org.itv.ota", "org.itv.ota.OtaActivity");
+                    }
+                });
         ota.setTag("row-system-update");
-        addRow("系统维护", "存储与内存状态、缓存清理、运行日志导出", "", new View.OnClickListener() {
+        ota.setChevron(true);
+        addRow(group, "系统维护", "存储与内存状态、缓存清理、运行日志导出。", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openExplicit("org.itv.maintainer", "org.itv.maintainer.MainActivity");
             }
-        });
-        addRow("重播首启向导", "重新执行初始设置（网络 / 遥控 / 显示校正）", "", new View.OnClickListener() {
+        }).setChevron(true);
+        addRow(group, "重播首启向导", "重新执行初始设置（网络 / 遥控 / 显示校正）。", "", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openExplicit("org.itv.setup", "org.itv.setup.SetupActivity");
             }
-        });
-        addRow("处理器", "SoC 型号", p.socVendor() + " · " + p.socModel(), null);
-        addRow("Android 版本", "系统版本", p.androidRelease() + "（API " + p.api() + "）", null);
-        addRow("运行内存", "硬件报告容量", p.ramMb() + " MB", null);
+        }).setChevron(true);
+        page.add(group);
+
+        SettingsGroup info = new SettingsGroup(this, "设备信息");
+        addRow(info, "处理器", "SoC 型号。", p.socVendor() + " · " + p.socModel(), null);
+        addRow(info, "Android 版本", "系统版本。", p.androidRelease() + "（API " + p.api() + "）", null);
+        addRow(info, "运行内存", "硬件报告容量。", p.ramMb() + " MB", null);
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        addRow("屏幕分辨率", "当前显示规格", dm.widthPixels + "×" + dm.heightPixels + " @ " + dm.densityDpi + "dpi", null);
+        addRow(info, "屏幕分辨率", "当前显示规格。",
+                dm.widthPixels + "×" + dm.heightPixels + " @ " + dm.densityDpi + "dpi", null);
         String patch = Build.VERSION.SDK_INT >= 23 && Build.VERSION.SECURITY_PATCH != null
                 ? Build.VERSION.SECURITY_PATCH : "未知";
-        addRow("安全补丁", "Android 安全补丁级别", patch, null);
-        addRow("系统构建号", "用于售后核对固件批次", ItvRuntime.systemProp("ro.itv.build",
+        addRow(info, "安全补丁", "Android 安全补丁级别。", patch, null);
+        addRow(info, "系统构建号", "用于售后核对固件批次。", ItvRuntime.systemProp("ro.itv.build",
                 ItvRuntime.systemProp("ro.build.display.id", "未知")), null);
+        page.add(info);
     }
 
     private String currentSystemVersion() {
@@ -473,16 +500,9 @@ public final class SectionActivity extends Activity {
         }
     }
 
-    private String lane() {
-        String l = ItvRuntime.systemProp("ro.itv.lane", "E");
-        return "ro.itv.lane=" + l;
-    }
-
     // ---------------- remote ----------------
     private void buildRemote() {
         VendorHooks.Hook h = ItvRuntime.get().hook();
-        addRow("键位配置文件", "来自 vendor_hooks", h.keylayout(), null);
-        addRow("红外配置路径", "各家 IR 原始码由原厂提供", h.remoteCfg().isEmpty() ? "内置 / 由系统加载" : h.remoteCfg(), null);
         Map<Integer, String> km = ItvRuntime.get().keymap();
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<Integer, String> e : km.entrySet()) {
@@ -491,25 +511,35 @@ public final class SectionActivity extends Activity {
             }
             sb.append(e.getKey()).append("→").append(e.getValue());
         }
-        addRow("当前按键映射", "系统应用内生效", sb.toString(), null);
-        SettingRow remap = addRow("按键重映射", "按下遥控键绑定到指定动作", "", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(SectionActivity.this, RemapActivity.class));
-            }
-        });
+        SettingsGroup group = new SettingsGroup(this, "遥控器");
+        addRow(group, "键位配置文件", "来自 vendor_hooks。", h.keylayout(), null);
+        addRow(group, "红外配置路径", "各家 IR 原始码由原厂提供。",
+                h.remoteCfg().isEmpty() ? "内置 / 由系统加载" : h.remoteCfg(), null);
+        addRow(group, "当前按键映射", "系统应用内生效。", sb.toString(), null);
+        SettingRow remap = addRow(group, "按键重映射", "按下遥控键绑定到指定动作。", "",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SectionActivity.this, RemapActivity.class));
+                    }
+                });
         remap.setTag("remap");
+        remap.setChevron(true);
+        page.add(group);
     }
 
     // ---------------- developer ----------------
     private void buildDeveloper() {
-        SettingRow diag = addRow("诊断与日志导出", "硬件能力快照、帧耗时统计与脱敏诊断包", "", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openExplicit("org.itv.diag", "org.itv.diag.DiagActivity");
-            }
-        });
+        SettingsGroup group = new SettingsGroup(this, "调试");
+        SettingRow diag = addRow(group, "诊断与日志导出", "硬件能力快照、帧耗时统计与脱敏诊断包。", "",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openExplicit("org.itv.diag", "org.itv.diag.DiagActivity");
+                    }
+                });
         diag.setTag("row-dev-diag");
+        diag.setChevron(true);
         String adb = "未知";
         try {
             int v = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, -1);
@@ -517,13 +547,18 @@ public final class SectionActivity extends Activity {
         } catch (Throwable ignored) {
             // not readable
         }
-        addRow("ADB 调试", "系统设置值", adb, null);
-        addRow("ro.debuggable", "user 版为 0", ItvRuntime.systemProp("ro.debuggable", "未知"), null);
-        addRow("实验版", "仅 userdebug 显示", "userdebug".equals(Build.TYPE) ? "实验版（允许调试）" : "正式版", null);
-        addRow("受限项", "系统级操作（分区写入 / 静默安装 / CEC 开关）", "需刷机解锁", null);
+        addRow(group, "ADB 调试", "系统设置值。", adb, null);
+        addRow(group, "ro.debuggable", "user 版为 0。", ItvRuntime.systemProp("ro.debuggable", "未知"), null);
+        addRow(group, "实验版", "仅 userdebug 显示。",
+                "userdebug".equals(Build.TYPE) ? "实验版（允许调试）" : "正式版", null);
+        page.add(group);
+
+        SettingsGroup limit = new SettingsGroup(this, "受限项");
+        addRow(limit, "系统级操作", "分区写入 / 静默安装 / CEC 开关。", "需刷机解锁", null);
         if (DegradationMatrix.isSettingVisible("settings.dev.ota_ab", ItvRuntime.get().probe())) {
-            addRow("OTA A/B", "AVB 可用且 verity 可关闭", "支持", null);
+            addRow(limit, "OTA A/B", "AVB 可用且 verity 可关闭。", "支持", null);
         }
+        page.add(limit);
     }
 
     @Override

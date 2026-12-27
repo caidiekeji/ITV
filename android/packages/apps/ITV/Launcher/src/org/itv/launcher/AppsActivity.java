@@ -31,7 +31,7 @@ public final class AppsActivity extends Activity {
         Itv.allowOverflow(grid);
         grid.setPadding(Itv.dp(this, 48), Itv.dp(this, 24), Itv.dp(this, 48), Itv.dp(this, 24));
 
-        LinearLayout title = Itv.titleRow(this, "apps", "全部应用");
+        LinearLayout title = Itv.titleRow(this, "apps", "全部应用", Itv.TONE_ORANGE);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tlp.bottomMargin = Itv.dp(this, 16);
@@ -87,7 +87,7 @@ public final class AppsActivity extends Activity {
         sv.addView(grid, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
-        Itv.applyOverscan(this, grid);
+        Itv.applyOverscan(this, sv);
     }
 
     @Override

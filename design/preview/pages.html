@@ -1,535 +1,605 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>ITV OS UI preview</title><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>ITV OS UI preview</title><style>:root{--bg:#0B0D12;--surface:#1C1C1E;--separator:#38383A;--plate:#F2F2F7;--on-plate:#0B0D12;--on-plate-2:#48484F;--on-plate-3:#6E6E77;--err-plate:#C9302C;--hud:rgba(31,31,35,0.95);--track:#3A3A3C;--text:#F5F5F7;--text2:#B6B6C4;--text3:#9A9AA6;--accent:#0A84FF;--error:#FF453A;--row:rgba(255,255,255,0.06);--rim:rgba(255,255,255,0.15);--pad-x:84px;--pad-y:30px;--page-gap:60px;--pane-w:510px;--hero:360px;--hero-r:81px;--list-w:1080px;--row-h:81px;--row-r:18px;--row-pl:24px;--row-pr:21px;--row-py:11px;--row-gap:9px;--row-icon:45px;--row-icon-r:11px;--row-icon-gap:18px;--group-gap:33px;--group-head-gap:9px;--fs-page:51px;--fs-hero:39px;--fs-row:30px;--fs-value:24px;--fs-group:21px;--fs-caption:24px;--fs-clock:54px;--fs-section:32px;--fs-poster:33px;--fs-status:23px;--fs-badge:17px;--fs-label:21px;--fs-title:39px;--fs-subtitle:27px;--fs-body:23px;--fs-small:20px;--dur-fast:100ms;--dur-mid:150ms;--dur-slow:200ms;--ease:cubic-bezier(.4,0,.2,1);--ease-spring:cubic-bezier(.2,.9,.3,1.15);--shadow-plate:0 10px 28px rgba(0,0,0,0.55);--shadow-card:0 24px 54px rgba(0,0,0,0.60)}
+
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#000;font-family:"Noto Sans CJK SC","Noto Sans",sans-serif;
-  color:#F5F5F7;-webkit-font-smoothing:antialiased}
-.screen{position:relative;width:1920px;height:1080px;background:#0B0D12;overflow:hidden;display:none}
+  color:var(--text);-webkit-font-smoothing:antialiased}
+.screen{position:relative;width:1920px;height:1080px;background:var(--bg);overflow:hidden;display:none}
 .screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1190px 1190px at 14% 2%, rgba(42,76,143,0.1412) 0%, rgba(42,76,143,0) 100%),radial-gradient(998px 998px at 96% 20%, rgba(74,52,122,0.1176) 0%, rgba(74,52,122,0) 100%),radial-gradient(1267px 1267px at 62% 106%, rgba(31,94,104,0.1020) 0%, rgba(31,94,104,0) 100%)}
 .screen.on{display:block}
-.safe{position:absolute;left:96px;right:96px;top:54px;bottom:54px;display:flex;flex-direction:column}
-.scrollpad-settings{padding:42px 72px 42px 72px}
-.titlerow{display:flex;align-items:center}
-.titlerow .t{font-size:42px;font-weight:700;line-height:1.1}
-.sub{font-size:21px;color:#B6B6C4;line-height:1.1}
-.body{font-size:21px;line-height:1.1}
-.caption{font-size:18px;line-height:1.1}
-.spacer{flex:1}
-/* Focus frame: tvOS gentle lift (scale 1.08 + soft 12dp lift shadow; focused target draws its own white rim). */
-.ff{position:relative;display:flex;transform-origin:50% 50%;transition:transform 200ms cubic-bezier(.4,0,.2,1),box-shadow 200ms cubic-bezier(.4,0,.2,1)}
-.ff.focused{transform:scale(var(--fs,1.08));z-index:5}
-.ff.srow-wrap{width:100%}.ff.srow-wrap.focused{--fs:1.02}
-/* Home (Apple tvOS): two aligned shelves on the 1120dp grid (4x256 + 3x32 = 6x160 + 5x32 = 1120dp). */
-.home{padding:12px 18px 12px 18px;display:flex;flex-direction:column;height:100%}
+.safe{position:absolute;left:96px;right:96px;top:54px;bottom:54px}
+
+/* ================= tvOS Settings page shell ================= */
+.page{position:absolute;inset:0;padding:var(--pad-y) var(--pad-x);display:flex;flex-direction:column}
+.pagetitle{font-size:var(--fs-page);font-weight:700;text-align:center;line-height:1.15;
+  margin-bottom:27px;letter-spacing:-.4px}
+.pagebody{flex:1;display:flex;align-items:flex-start;min-height:0}
+.leftpane{width:var(--pane-w);margin-right:var(--page-gap);flex:none}
+.rightcol{flex:1;display:flex;justify-content:flex-end;min-width:0;height:100%}
+.list{width:min(var(--list-w),100%)}
+
+/* left pane: app squircle + page name + focused-row description */
+.hero{width:var(--hero);height:var(--hero);border-radius:var(--hero-r);display:flex;align-items:center;
+  justify-content:center;margin-bottom:27px;overflow:hidden}
+.heroblock{margin-bottom:27px}
+.heroname{font-size:var(--fs-hero);font-weight:700;line-height:1.15;margin-bottom:12px}
+.herodesc{font-size:var(--fs-caption);color:var(--text2);line-height:1.25}
+
+/* coloured squircle glyph tile (Itv.glyphTile / Itv.toneTile) */
+.tile{display:flex;align-items:center;justify-content:center;flex:none}
+
+/* ================= list groups + pill rows ================= */
+.group{margin-bottom:var(--group-gap)}
+.group:last-child{margin-bottom:0}
+.grouphead{font-size:var(--fs-group);font-weight:500;color:var(--text3);letter-spacing:.04em;
+  margin-bottom:var(--group-head-gap);line-height:1.2}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;min-height:var(--row-h);border-radius:var(--row-r);
+  padding:var(--row-py) var(--row-pr) var(--row-py) var(--row-pl);background:var(--row);
+  margin-bottom:var(--row-gap);transition:transform var(--dur-mid) var(--ease),background var(--dur-mid);
+  transform-origin:50% 50%}
+.row:last-child{margin-bottom:0}
+.row.focused{background:var(--plate);transform:scale(1.02);z-index:3;box-shadow:var(--shadow-plate)}
+.row.static{background:var(--row)}
+.row .rt{flex:1;min-width:0;font-size:var(--fs-row);font-weight:500;line-height:1.1;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rv{font-size:var(--fs-value);color:var(--text2);line-height:1.1;margin-left:18px;
+  white-space:nowrap}
+.row .chev{margin-left:12px;display:flex;flex:none;color:var(--text2)}
+.row.focused .chev{color:var(--on-plate-2)}
+.row.destructive .rt{color:var(--error)}
+.row.focused .rt{color:var(--on-plate)}
+.row.focused.destructive .rt{color:var(--err-plate)}
+.row.focused .rv{color:var(--on-plate-2)}
+.row .iconwell{width:var(--row-icon);height:var(--row-icon);border-radius:var(--row-icon-r);
+  display:flex;align-items:center;justify-content:center;margin-right:var(--row-icon-gap);flex:none}
+
+/* ================= home (Apple tvOS shelves) ================= */
+.home{padding:12px 18px;display:flex;flex-direction:column;height:100%}
 .clockbar{display:flex;align-items:center;height:66px;flex:none}
-.clock{font-size:54px;font-weight:500;line-height:1.05;letter-spacing:-1.35px;font-family:"Noto Sans","Noto Sans CJK SC",sans-serif}
-.date{font-size:22.5px;font-weight:500;color:#B6B6C4;margin-left:24px;line-height:1.1}
+.clock{font-size:var(--fs-clock);font-weight:500;line-height:1.05;letter-spacing:-1.35px;
+  font-family:"Noto Sans","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+.date{font-size:var(--fs-status);font-weight:500;color:var(--text2);margin-left:24px;line-height:1.1}
 .netbox{display:flex;align-items:center;margin-right:30px}
-.nettext{font-size:22.5px;font-weight:500;color:#B6B6C4;margin-left:10px;line-height:1.1}
-.chip{display:flex;align-items:center;height:66px;border-radius:33px;padding:0 27px;box-sizing:border-box;background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));border:1.5px solid rgba(255,255,255,0.16);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);}
-.chip.focused-raw{background:linear-gradient(180deg,rgba(61,139,255,0.40),rgba(61,139,255,0.26));border-color:rgba(255,255,255,0.55);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45);}
-.chip .lbl{font-size:22.5px;font-weight:500;margin-left:12px;line-height:1.1}
-/* Shelf: 21sp Medium title (no left inset, flush with first item), 14dp title-to-card gap, 18dp vertical pad */
+.nettext{font-size:var(--fs-status);font-weight:500;color:var(--text2);margin-left:10px;line-height:1.1}
+.chip{display:flex;align-items:center;height:66px;border-radius:33px;padding:0 27px;background:var(--row);
+  transition:transform var(--dur-mid) var(--ease),background var(--dur-mid)}
+.chip.focused-raw{background:var(--plate)}
+.chip .lbl{font-size:var(--fs-status);font-weight:500;margin-left:12px;line-height:1.1;color:var(--text)}
+.chip.focused-raw .lbl{color:var(--on-plate)}
 .shelf{margin-top:42px;flex:none}
-.rowhead{font-size:31.5px;font-weight:500;line-height:1.2;margin:0 0 21px 0}
-.row{display:flex;padding:27px 0;flex:none;gap:48px}
-.poster{position:relative;flex:none;width:384px;height:216px;border-radius:33px;overflow:hidden;box-sizing:border-box;transition:box-shadow 200ms;
-  border:2px solid rgba(255,255,255,0.14)}
-.poster .pglyph{position:absolute;left:36px;top:42px;width:72px;height:72px;display:flex;align-items:center;justify-content:center;
-  color:#FFFFFF;font-size:51px;font-weight:500;line-height:1}
-.poster .pbadge{position:absolute;right:21px;top:21px;font-size:16.5px;font-weight:500;color:#FFFFFF;
+.rowhead{font-size:var(--fs-section);font-weight:500;line-height:1.2;margin:0 0 21px 0}
+.shelfrow{display:flex;padding:27px 0;flex:none;gap:48px}
+.shelfrow:last-child{padding-bottom:44px}
+
+/* 16:9 poster: colour field, upper-right bloom, bottom scrim, hairline rim; glyph ink-centred. */
+.poster{position:relative;flex:none;width:384px;height:216px;border-radius:33px;overflow:hidden;
+  border:2px solid var(--rim);transition:border-color var(--dur-mid),box-shadow var(--dur-mid)}
+.poster .pglyph{position:absolute;left:63px;top:63px;width:72px;height:72px;display:flex;align-items:center;
+  justify-content:center;color:#fff;font-size:51px;font-weight:500;line-height:1}
+.poster .pbadge{position:absolute;right:21px;top:21px;font-size:var(--fs-badge);font-weight:500;color:#fff;
   background:rgba(11,14,20,0.65);border-radius:15px;padding:6px 13.5px;line-height:1.15}
-.poster .pt{position:absolute;left:33px;right:33px;bottom:23px;font-size:33px;font-weight:500;color:#FFFFFF;
-  line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ff.focused .poster{border-color:rgba(255,255,255,0.72);box-shadow:0 24px 54px rgba(0,0,0,0.60)}
-.ff.focused .tvicon{box-shadow:0 20px 46px rgba(0,0,0,0.55)}
+.poster .pt{position:absolute;left:33px;right:33px;bottom:23px;font-size:var(--fs-poster);font-weight:500;
+  color:#fff;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 5:3 app icon platter: colour gradient + optical-centre glyph (0.54/0.50 from AppIconView). */
 .appitem{display:flex;flex-direction:column;align-items:center;width:240px;flex:none}
-.tvicon{width:240px;height:144px;border-radius:30px;box-sizing:border-box;border:2px solid rgba(255,255,255,0.12);
-  display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
-.appitem .al{font-size:21px;font-weight:500;line-height:1;margin-top:12px;height:33px;width:240px;
-  display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;color:#FFFFFF;opacity:0}
+.tvicon{position:relative;width:240px;height:144px;border-radius:30px;overflow:hidden;
+  border:2px solid rgba(255,255,255,0.12);transition:border-color var(--dur-mid),box-shadow var(--dur-mid)}
+.tvicon .glyph{position:absolute;left:54%;top:50%;display:flex;align-items:center;justify-content:center;
+  transform:translate(-50%,-50%);transition:transform var(--dur-mid) var(--ease-spring)}
+.appitem .al{font-size:var(--fs-label);font-weight:500;line-height:1;margin-top:12px;height:33px;
+  width:240px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;color:var(--text);opacity:0;transition:opacity 160ms var(--ease)}
 .appitem.on .al{opacity:1}
-.ff.focused .tvicon{border-color:rgba(255,255,255,0.72)}
-.appitem.always .al{opacity:1;color:#B6B6C4}
-.appitem.always.on .al{color:#FFFFFF}
-/* Settings tiles (icon + name only) */
-.grid2{display:flex;flex-wrap:wrap;gap:21px}
-.tile{flex:1 1 calc(50% - 11px);min-height:138px;border-radius:30px;background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));border:1.5px solid rgba(255,255,255,0.16);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);
-  display:flex;align-items:center;padding:27px 33px}
-.tile.focused{background:linear-gradient(180deg,rgba(61,139,255,0.40),rgba(61,139,255,0.26));border-color:rgba(255,255,255,0.55);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45);transform:scale(1.06);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45),0 18px 40px rgba(0,0,0,0.55);z-index:2}
-.tile .ibox{width:66px;height:66px;border-radius:18px;background:rgba(0,0,0,0.22);border:1.5px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;margin-right:27px;flex:none}
-.tile.focused .ibox{background:#3D8BFF;border-color:rgba(255,255,255,0.4)}
-.tile .tt{font-size:30px;font-weight:700;line-height:1.1}
-/* Setting rows */
-.srow{display:flex;align-items:center;border-radius:24px;padding:18px 24px 18px 30px;background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));border:1.5px solid rgba(255,255,255,0.16);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);}
-.srow.focused{background:linear-gradient(180deg,rgba(61,139,255,0.40),rgba(61,139,255,0.26));border-color:rgba(255,255,255,0.55);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45);transform:scale(1.02);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45),0 14px 34px rgba(0,0,0,0.5);z-index:2}
-.srow.focused .ss,.srow.focused .sv{color:#E6E6F0}
-.srow.static{transform:none}
-.srow .itext{flex:1;min-width:0}
-.srow .top{display:flex;align-items:center}
-.srow .st{flex:1;font-size:27px;line-height:1.1}
-.srow .sv{font-size:21px;color:#B6B6C4;line-height:1.1;margin-left:12px;white-space:nowrap}
-.srow .ss{font-size:18px;color:#B6B6C4;line-height:1.1;margin-top:6px}
-.srow .chev{margin-left:12px;display:flex}
-.srow .ifocus{width:57px;height:57px;border-radius:15px;background:rgba(0,0,0,0.22);border:1.5px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;margin-right:24px;flex:none}
-/* Empty / states */
+.appitem.always .al{opacity:1;color:var(--text2)}
+.appitem.always.on .al{color:var(--text)}
+
+/* compact home / apps grid (4 columns, 160x96dp platters) */
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:27px;column-gap:48px;
+  padding:27px 0}
+.cell{display:flex;justify-content:center}
+.cell .appitem{width:240px}
+
+/* focus frame (tvOS gentle lift) */
+.ff{position:relative;display:inline-block;transform-origin:50% 50%;
+  transition:transform var(--dur-mid) var(--ease),filter var(--dur-mid) var(--ease)}
+.ff.focused{transform:scale(var(--fs,1.08));z-index:5}
+.ff.focused .poster,.ff.focused .tvicon{border-color:rgba(255,255,255,0.72);box-shadow:var(--shadow-card)}
+
+/* ================= store home (single column) ================= */
+.storecol{position:absolute;inset:0;padding:var(--pad-y) var(--pad-x);display:flex;flex-direction:column;
+  align-items:center;overflow:hidden}
+.storetitle{font-size:var(--fs-page);font-weight:700;line-height:1.15;margin-bottom:9px}
+.storesub{font-size:var(--fs-body);color:var(--text2);line-height:1.2;margin-bottom:24px;text-align:center}
+.storebody{width:min(1080px,100%)}
+.emptyhero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 0 24px;
+  gap:15px}
+.emptyhero .eicon{width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,0.06);
+  display:flex;align-items:center;justify-content:center;margin-bottom:9px}
+.emptyhero .et{font-size:var(--fs-title);font-weight:700;line-height:1.1;margin-top:6px}
+.emptyhero .eh{font-size:var(--fs-body);color:var(--text2);line-height:1.45;max-width:780px}
+
+/* ================= wizard ================= */
+.wizard{position:absolute;inset:0;padding:54px var(--pad-x);display:flex;justify-content:center}
+.wizardcol{width:min(1080px,100%);display:flex;flex-direction:column;align-items:center}
+.wizardcol>.group{width:100%}
+.steps{display:flex;gap:9px;align-items:center}
+.steps .dot{width:44px;height:7px;border-radius:3.5px;background:var(--track)}
+.steps .dot.on{background:var(--accent);width:88px}
+.stephead{font-size:var(--fs-group);color:var(--text3);font-weight:500;letter-spacing:.04em;line-height:1.1}
+.titlerow{display:flex;align-items:center;gap:21px}
+.titlerow .t{font-size:var(--fs-hero);font-weight:700;line-height:1.15}
+.wiztitle{font-size:var(--fs-page);font-weight:700;line-height:1.15;margin-top:18px;margin-bottom:15px;
+  text-align:center}
+.wizbody{font-size:var(--fs-body);color:var(--text2);line-height:1.3;text-align:center;margin-bottom:30px}
+
+/* ================= empty / error states ================= */
 .statewrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.stitle{font-size:42px;font-weight:700;line-height:1.1}
-.shint{font-size:21px;color:#B6B6C4;line-height:1.1;margin-top:15px}
-.retry{margin-top:30px;background:#3D8BFF;color:#0B0D12;font-size:27px;font-weight:700;border-radius:18px;padding:18px 36px;line-height:1.1}
-.retry.focused{background:#FFFFFF;color:#0B0D12;transform:scale(1.06);box-shadow:0 18px 40px rgba(0,0,0,0.55)}
-.grid2g{display:flex;flex-wrap:wrap;margin:0 -15px}
-.grid2g > div{width:50%;padding:0 15px 24px 15px}
-/* OSD */
-.dim{position:absolute;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(3px)}
-.volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;border-radius:28px;padding:27px 36px;background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));border:1.5px solid rgba(255,255,255,0.16);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);}
-.volpanel .vl{font-size:27px;font-weight:700;line-height:1.1}
+.stitle{font-size:var(--fs-title);font-weight:700;line-height:1.1}
+.shint{font-size:var(--fs-body);color:var(--text2);line-height:1.1;margin-top:15px}
+.retry{margin-top:30px;background:var(--accent);color:var(--bg);font-size:var(--fs-row);font-weight:700;
+  border-radius:18px;padding:18px 36px;line-height:1.1}
+.retry.focused{background:var(--plate);color:var(--on-plate)}
+.spin{width:60px;height:60px;border-radius:50%;border:6px solid rgba(255,255,255,0.16);
+  border-top-color:var(--accent);margin-bottom:24px;animation:spin 900ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ================= OSD ================= */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,0.45)}
+.volpanel{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:720px;border-radius:28px;
+  padding:27px 36px;background:var(--hud);animation:volin var(--dur-slow) var(--ease) both}
+@keyframes volin{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.volpanel .vl{font-size:var(--fs-row);font-weight:700;line-height:1.1}
 .segs{display:flex;gap:9px;margin-top:18px}
-.segs div{flex:1;height:15px;border-radius:4.5px}
+.segs div{flex:1;height:15px;border-radius:4.5px;background:var(--track)}
+.segs div.on{background:var(--accent)}
 .toasts{position:absolute;top:132px;right:48px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.toast{border-radius:20px;padding:18px 27px;font-size:21px;max-width:540px;line-height:1.1;background:linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.04));border:1.5px solid rgba(255,255,255,0.16);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.22);}
-/* Steps */
-.stephead{font-size:21px;color:#3D8BFF;font-weight:700;line-height:1.1}
-/* Spin */
-.spin{width:60px;height:60px;border-radius:50%;border:6px solid rgba(255,255,255,0.16);border-top-color:#3D8BFF;margin-bottom:24px}
+.toast{border-radius:20px;padding:18px 27px;font-size:var(--fs-value);max-width:540px;line-height:1.1;
+  background:var(--hud);animation:toastin var(--dur-slow) var(--ease) both}
+.toast:nth-child(2){animation-delay:80ms}
+@keyframes toastin{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+
+/* reduced motion (system animator scale 0) */
+html.nomotion *{animation:none !important;transition:none !important}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 </style></head>
 <body>
 <!-- RENDER PREVIEW ONLY: source-faithful HTML replica of the Android views (no emulator available on host).
-     Open as pages.html#<screen-id>; scripts/render_preview.py screenshots each screen at 1920x1080. -->
-<section class="screen" id="home" data-label="桌面 · 初始焦点：「应用」行第 1 张「商店」海报（OTA/维护/诊断不在桌面）">
+     Open as pages.html#<screen-id>; scripts/render_preview.py screenshots each screen at 1920x1080.
+     Arrow keys move the focus ring between the focusable items (D-pad simulation); on a two-column
+     Settings page the left pane description follows the focused row, exactly like tvOS. -->
+<section class="screen" id="home" data-label="桌面 · 初始焦点：「应用」行第 1 张「商店」海报（OTA/维护/诊断不在桌面）" data-default-desc="">
 <div class="safe"><div class="home">
-  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div class="spacer"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div style="flex:1"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.562px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;"><div class="chip"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;" data-focus-frame="1"><div class="chip"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.281px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
 </svg><div class="lbl">信号源</div></div></div></div>
-  <div class="shelf"><div class="rowhead">应用</div><div class="row"><div class="ff focused" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%)"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">应用</div><div class="shelfrow"><div class="ff focused" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
 <path d="M3.2 6.2h17.6"/>
 <path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
 </svg></div><div class="pt">商店</div></div></div></div></div>
-  <div class="shelf"><div class="rowhead">快捷功能</div><div class="row"><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">快捷功能</div><div class="shelfrow" style="padding-right:24px"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.594px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg></div><div class="al">信号源</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">信号源</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-1.188px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg></div><div class="al">网络</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">网络</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg></div><div class="al">设置</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">设置</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="3" y="13.8" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2"/>
-</svg></div><div class="al">全部应用</div></div></div><div style="width:0px;flex:none"></div></div></div></div>
+</svg></div></div><div class="al">全部应用</div></div></div></div></div>
 </div></div>
 </section>
-<section class="screen" id="home-apps" data-label="桌面 · 焦点下移到「快捷功能」第 1 个 5:3 图标（信号源）">
+<section class="screen" id="home-apps" data-label="桌面 · 焦点下移到「快捷功能」第 1 个 5:3 图标（信号源）" data-default-desc="">
 <div class="safe"><div class="home">
-  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div class="spacer"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div style="flex:1"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.562px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;"><div class="chip"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;" data-focus-frame="1"><div class="chip"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.281px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
 </svg><div class="lbl">信号源</div></div></div></div>
-  <div class="shelf"><div class="rowhead">应用</div><div class="row"><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%)"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">应用</div><div class="shelfrow"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
 <path d="M3.2 6.2h17.6"/>
 <path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
 </svg></div><div class="pt">商店</div></div></div></div></div>
-  <div class="shelf"><div class="rowhead">快捷功能</div><div class="row"><div style="width:240px;flex:none"><div class="ff focused" style=""><div class="appitem on"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">快捷功能</div><div class="shelfrow" style="padding-right:24px"><div class="ff focused" style="--fs:1.08;" data-focus-frame="1"><div class="appitem on"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.594px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg></div><div class="al">信号源</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">信号源</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-1.188px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg></div><div class="al">网络</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">网络</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg></div><div class="al">设置</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">设置</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="3" y="13.8" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2"/>
-</svg></div><div class="al">全部应用</div></div></div><div style="width:0px;flex:none"></div></div></div></div>
+</svg></div></div><div class="al">全部应用</div></div></div></div></div>
 </div></div>
 </section>
-<section class="screen" id="home-compact" data-label="桌面（T3/T4 紧凑版）· 可见应用 5:3 图标网格（名称常显）">
+<section class="screen" id="home-compact" data-label="桌面（T3/T4 紧凑版）· 可见应用 5:3 图标网格（名称常显）" data-default-desc="">
 <div class="safe"><div class="home">
-  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div class="spacer"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div style="flex:1"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.562px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;"><div class="chip"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;" data-focus-frame="1"><div class="chip"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.281px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
 </svg><div class="lbl">信号源</div></div></div></div>
-  <div style="display:flex;flex-wrap:wrap;margin-top:18px"><div style="width:25%;display:flex;justify-content:center;padding:15px 0"><div class="ff focused" style=""><div class="appitem on always"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="grid4" style="margin-top:18px"><div class="cell"><div class="ff focused" style="--fs:1.08;" data-focus-frame="1"><div class="appitem on always"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
 <path d="M3.2 6.2h17.6"/>
 <path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
-</svg></div><div class="al">商店</div></div></div></div><div style="width:25%;display:flex;justify-content:center;padding:15px 0"><div class="ff" style=""><div class="appitem always"><div class="tvicon" style="background:linear-gradient(180deg,#4D5563,#2C3039)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">商店</div></div></div></div><div class="cell"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem always"><div class="tvicon" style="background:linear-gradient(180deg,#4D5563,#2C3039)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg></div><div class="al">设置</div></div></div></div></div>
+</svg></div></div><div class="al">设置</div></div></div></div></div>
 </div></div>
 </section>
-<section class="screen" id="settings" data-label="设置中心 · 2 列液态玻璃磁贴（图标 + 名称）">
-<div class="safe"><div class="col scrollpad-settings">
-  <div class="titlerow" style="margin-bottom:30px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<section class="screen" id="settings" data-label="设置中心 · tvOS Settings 两栏（左栏大图标 + 右栏胶囊行）" data-default-desc="选择一个分类查看其中的具体设置。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">设置</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#65656D,#6E6E77);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg><div class="t" style="margin-left:15px">设置</div></div>
-  <div class="grid2"><div class="tile focused"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="heroname">设置</div><div class="herodesc">选择一个分类查看其中的具体设置。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="无线网络、以太网与当前连接状态。"><div class="iconwell" style="background:linear-gradient(180deg,#0966C5,#0A6FD6);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.604px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg></div><div class="tt">网络</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">网络</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="显示模式、HDR 与界面安全边距。"><div class="iconwell" style="background:linear-gradient(180deg,#5655D4,#5E5CE6);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.302px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="2.5" y="4" width="19" height="12.5" rx="2.5"/>
 <path d="M8 20.5h8"/>
 <path d="M12 16.5v4"/>
-</svg></div><div class="tt">显示</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">显示</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="媒体音量、静音与 HDMI 音频编码偏好。"><div class="iconwell" style="background:linear-gradient(180deg,#C13251,#D23658);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M11 4.5 6.2 8.6H3.4v6.8h2.8L11 19.5Z"/>
 <path d="M15.2 8.8a4.6 4.6 0 0 1 0 6.4"/>
 <path d="M18.3 6a9 9 0 0 1 0 12"/>
-</svg></div><div class="tt">声音</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">声音</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="内部存储容量与 U 盘挂载状态。"><div class="iconwell" style="background:linear-gradient(180deg,#106E82,#11788D);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <ellipse cx="12" cy="5.6" rx="8.4" ry="3"/>
 <path d="M3.6 5.6v6.4c0 1.66 3.76 3 8.4 3s8.4-1.34 8.4-3V5.6"/>
 <path d="M3.6 12v6.4c0 1.66 3.76 3 8.4 3s8.4-1.34 8.4-3V12"/>
-</svg></div><div class="tt">存储</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">存储</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="已安装应用的启动入口与详情。"><div class="iconwell" style="background:linear-gradient(180deg,#A25305,#B05A05);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="3" y="13.8" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2"/>
-</svg></div><div class="tt">应用</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">应用</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="系统更新、维护、版本与安全补丁信息。"><div class="iconwell" style="background:linear-gradient(180deg,#65656D,#6E6E77);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="5" y="5" width="14" height="14" rx="2.5"/>
 <rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/>
 <path d="M9 2.5v2.5"/><path d="M15 2.5v2.5"/><path d="M9 19v2.5"/><path d="M15 19v2.5"/>
 <path d="M2.5 9H5"/><path d="M2.5 15H5"/><path d="M19 9h2.5"/><path d="M19 15h2.5"/>
-</svg></div><div class="tt">系统</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">系统</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="键位配置、当前按键映射与重映射。"><div class="iconwell" style="background:linear-gradient(180deg,#8F46BF,#9B4CD0);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="6.8" y="2.5" width="10.4" height="19" rx="3"/>
 <circle cx="12" cy="8.4" r="2.3"/>
 <path d="M9.8 15.4h.01"/><path d="M12 15.4h.01"/><path d="M14.2 15.4h.01"/>
-</svg></div><div class="tt">遥控</div></div><div class="tile"><div class="ibox"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">遥控</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div><div class="row" data-focus-frame="1" data-desc="诊断导出、调试开关与受限项说明。"><div class="iconwell" style="background:linear-gradient(180deg,#1C7939,#1E843E);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M8.2 6.5 2.7 12l5.5 5.5"/>
 <path d="M15.8 6.5 21.3 12l-5.5 5.5"/>
 <path d="M13.7 4.5 10.3 19.5"/>
-</svg></div><div class="tt">开发者</div></div></div>
+</svg></div><div class="rt">开发者</div><div class="chev"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;color:inherit;transform:translate(-0.281px,0.000px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 5.5 15.5 12 9 18.5"/>
+</svg></div></div></div></div></div></div>
+  </div>
 </div></div>
 </section>
-<section class="screen" id="settings-display" data-label="设置 › 显示 · 行焦点 + 图标 chevron">
-<div class="safe"><div class="col scrollpad-settings">
-  <div class="t" style="font-size:42px;font-weight:700;margin-bottom:24px">显示</div>
-  <div class="srow focused"><div class="itext"><div class="top"><div class="st">显示模式</div><div class="sv">1920x1080p60</div></div><div class="ss">按 OK 切换，仅列出设备报告的模式</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">HDR</div><div class="sv">HDR10, HLG</div></div><div class="ss">由屏幕与解码器协商（只读）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">过扫描校正</div><div class="sv">5%</div></div><div class="ss">0 / 3 / 5 / 8%</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">屏保</div><div class="sv">5 分钟</div></div><div class="ss">无操作后进入纯黑屏保</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div>
+<section class="screen" id="settings-display" data-label="设置 › 显示 · 左栏跟随焦点行更新描述" data-default-desc="本页设置会立即生效。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">显示</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#5655D4,#5E5CE6);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-1.688px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2.5" y="4" width="19" height="12.5" rx="2.5"/>
+<path d="M8 20.5h8"/>
+<path d="M12 16.5v4"/>
+</svg></div></div><div class="heroname">显示</div><div class="herodesc">本页设置会立即生效。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">画面</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="按 OK 切换，仅列出设备报告的模式。"><div class="rt">显示模式</div><div class="rv">1920x1080p60</div></div><div class="row" data-focus-frame="1" data-desc="由屏幕与解码器协商（只读）。"><div class="rt">HDR</div><div class="rv">HDR10 · HLG</div></div></div></div><div class="group"><div class="grouphead">界面</div><div class="rows"><div class="row" data-focus-frame="1" data-desc="仅对 ITV 界面内缩生效（第三方视频应用不受影响）：0 / 3 / 5 / 8%。"><div class="rt">界面安全边距</div><div class="rv">5%</div></div><div class="row" data-focus-frame="1" data-desc="信号源播放无操作后自动黑屏，按任意键唤醒。"><div class="rt">信号源待机黑屏</div><div class="rv">5 分钟</div></div></div></div></div></div>
+  </div>
 </div></div>
 </section>
-<section class="screen" id="store" data-label="商店 · 当前真实状态（0 款已校验）">
-<div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
-  <div class="titlerow" style="margin-bottom:12px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
-<path d="M3.2 6.2h17.6"/>
-<path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
-</svg><div class="t" style="margin-left:15px">商店</div></div>
-  <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 0 款 · 目录时间 2026-12-24T17:12:57Z</div>
-  <div style="margin-top:54px"><svg width="60" height="60" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<section class="screen" id="store" data-label="商店 · 当前真实状态（0 款已校验）" data-default-desc="">
+<div class="safe"><div class="storecol">
+  <div class="storetitle">商店</div>
+  <div class="storesub">无广告 · 无账号 · 已校验 0 款 · 目录时间 2026-12-24T17:12:57Z</div>
+  <div class="storebody">
+    <div class="emptyhero">
+      <div class="eicon"><svg width="60" height="60" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M21.5 12.5h-5.8l-1.9 3h-3.6l-1.9-3H2.5"/>
 <path d="M5.7 5.2 2.5 12.5v5.4a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-5.4l-3.2-7.3a2 2 0 0 0-1.8-1.2H7.5a2 2 0 0 0-1.8 1.2Z"/>
 </svg></div>
-  <div class="t" style="font-size:42px;font-weight:700;margin-top:21px">商店暂无可用应用</div>
-  <div class="body" style="color:#B6B6C4;margin-top:15px;line-height:1.35">目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。</div>
-  <div style="height:36px"></div>
-  <div class="srow focused"><div class="itext"><div class="top"><div class="st">从 U 盘导入目录</div></div><div class="ss">选择目录包 zip（含 catalog.json + catalog.sig）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
+      <div class="et">商店暂无可用应用</div>
+      <div class="eh">目录签名有效，但还没有通过 SHA-256 与证书校验上架的应用；可通过 U 盘导入已签名目录。</div>
+    </div>
+    <div class="group"><div class="grouphead">目录</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="选择目录包 zip（含 catalog.json + catalog.sig）。"><div class="rt">从 U 盘导入目录</div></div></div></div>
+  </div>
 </div></div>
 </section>
-<section class="screen" id="store-list" data-label="商店 · 有已校验应用时的布局（源码布局预览）">
-<div class="safe"><div class="col scrollpad-settings" style="padding-top:42px">
-  <div class="titlerow" style="margin-bottom:12px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
-<path d="M3.2 6.2h17.6"/>
-<path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
-</svg><div class="t" style="margin-left:15px">商店</div></div>
-  <div class="sub" style="margin-top:9px">无广告 · 无账号 · 已校验 24 款 · 目录时间 2026-12-24T17:12:57Z</div>
-  <div style="height:12px"></div><div class="rowhead" style="margin-left:0">精选</div><div class="row"><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%)"><div class="pglyph"><span>A</span></div><div class="pbadge">阅读</div><div class="pt">AnkiDroid</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(255,182,99,0.4196) 0%,rgba(255,182,99,0) 100%),linear-gradient(90deg,#853808 0%,#BA5A11 100%)"><div class="pglyph"><span>B</span></div><div class="pbadge">工具</div><div class="pt">Breezy Weather</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(199,155,255,0.4196) 0%,rgba(199,155,255,0) 100%),linear-gradient(90deg,#48207A 0%,#733EC2 100%)"><div class="pglyph"><span>D</span></div><div class="pbadge">游戏</div><div class="pt">Dolphin</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(255,182,99,0.4196) 0%,rgba(255,182,99,0) 100%),linear-gradient(90deg,#853808 0%,#BA5A11 100%)"><div class="pglyph"><span>H</span></div><div class="pbadge">效率</div><div class="pt">Habitica</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%)"><div class="pglyph"><span>I</span></div><div class="pbadge">工具</div><div class="pt">ITV Remote</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%)"><div class="pglyph"><span>K</span></div><div class="pbadge">工具</div><div class="pt">KDE Connect</div></div></div></div><div style="height:12px"></div><div class="rowhead" style="margin-left:0">必备</div><div class="row"><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%)"><div class="pglyph"><span>K</span></div><div class="pbadge">影视媒体</div><div class="pt">Kodi</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(124,194,255,0.4196) 0%,rgba(124,194,255,0) 100%),linear-gradient(90deg,#16489E 0%,#2A6FDB 100%)"><div class="pglyph"><span>K</span></div><div class="pbadge">阅读</div><div class="pt">KOReader</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(199,155,255,0.4196) 0%,rgba(199,155,255,0) 100%),linear-gradient(90deg,#48207A 0%,#733EC2 100%)"><div class="pglyph"><span>M</span></div><div class="pbadge">工具</div><div class="pt">Material Files</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%)"><div class="pglyph"><span>M</span></div><div class="pbadge">阅读</div><div class="pt">Mihon</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%)"><div class="pglyph"><span>M</span></div><div class="pbadge">影视媒体</div><div class="pt">mpv-android</div></div></div><div class="ff" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%)"><div class="pglyph"><span>N</span></div><div class="pbadge">影视媒体</div><div class="pt">Next Player</div></div></div></div>
+<section class="screen" id="store-list" data-label="商店 · 有已校验应用时的布局（源码布局预览）" data-default-desc="">
+<div class="safe"><div class="storecol" style="align-items:flex-start;padding-left:48px;padding-right:48px">
+  <div class="storetitle" style="width:100%;text-align:center">商店</div>
+  <div class="storesub" style="width:100%">无广告 · 无账号 · 已校验 24 款 · 目录时间 2026-12-24T17:12:57Z</div>
+  <div style="width:100%"><div class="rowhead">精选</div><div class="shelfrow"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>A</span></div><div class="pbadge">阅读</div><div class="pt">AnkiDroid</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(255,182,99,0.4196) 0%,rgba(255,182,99,0) 100%),linear-gradient(90deg,#853808 0%,#BA5A11 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>B</span></div><div class="pbadge">工具</div><div class="pt">Breezy Weather</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(199,155,255,0.4196) 0%,rgba(199,155,255,0) 100%),linear-gradient(90deg,#48207A 0%,#733EC2 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>D</span></div><div class="pbadge">游戏</div><div class="pt">Dolphin</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(255,182,99,0.4196) 0%,rgba(255,182,99,0) 100%),linear-gradient(90deg,#853808 0%,#BA5A11 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>H</span></div><div class="pbadge">效率</div><div class="pt">Habitica</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>I</span></div><div class="pbadge">工具</div><div class="pt">ITV Remote</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>K</span></div><div class="pbadge">工具</div><div class="pt">KDE Connect</div></div></div></div><div class="rowhead">必备</div><div class="shelfrow"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(184,198,218,0.4196) 0%,rgba(184,198,218,0) 100%),linear-gradient(90deg,#2C3039 0%,#4D5563 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>K</span></div><div class="pbadge">影视媒体</div><div class="pt">Kodi</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(124,194,255,0.4196) 0%,rgba(124,194,255,0) 100%),linear-gradient(90deg,#16489E 0%,#2A6FDB 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>K</span></div><div class="pbadge">阅读</div><div class="pt">KOReader</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(199,155,255,0.4196) 0%,rgba(199,155,255,0) 100%),linear-gradient(90deg,#48207A 0%,#733EC2 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>M</span></div><div class="pbadge">工具</div><div class="pt">Material Files</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>M</span></div><div class="pbadge">阅读</div><div class="pt">Mihon</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>M</span></div><div class="pbadge">影视媒体</div><div class="pt">mpv-android</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(98,222,245,0.4196) 0%,rgba(98,222,245,0) 100%),linear-gradient(90deg,#0A4E66 0%,#0E7594 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><span>N</span></div><div class="pbadge">影视媒体</div><div class="pt">Next Player</div></div></div></div></div>
 </div></div>
 </section>
-<section class="screen" id="ota" data-label="系统升级 · 标题图标 + 行图标 + chevron">
-<div class="safe"><div class="col scrollpad-settings">
-  <div class="titlerow" style="margin-bottom:15px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<section class="screen" id="store-detail" data-label="商店 › 详情 · 左栏海报 + 右栏信息与操作" data-default-desc="未安装">
+<div class="safe"><div class="page">
+  <div class="pagetitle">Next Player</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="heroblock"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(199,155,255,0.4196) 0%,rgba(199,155,255,0) 100%),linear-gradient(90deg,#48207A 0%,#733EC2 100%);width:480px;height:270px;border-radius:33px"><div class="pglyph"><span>N</span></div><div class="pbadge">影视媒体</div><div class="pt">Next Player</div></div></div><div class="heroname">Next Player</div><div class="herodesc">未安装</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">应用信息</div><div class="rows"><div class="row static"><div class="rt">版本</div><div class="rv">org.itv.nextplayer · v1.4.2</div></div><div class="row static"><div class="rt">分类</div><div class="rv">影视媒体</div></div><div class="row static"><div class="rt">大小</div><div class="rv">12.68 MB</div></div><div class="row static"><div class="rt">最低系统</div><div class="rv">Android API 21</div></div><div class="row static"><div class="rt">支持 ABI</div><div class="rv">[armeabi-v7a, arm64-v8a]</div></div><div class="row static"><div class="rt">SHA-256</div><div class="rv">3f9a1c07b2e4…</div></div></div></div><div class="group"><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="下载后校验 SHA-256、包名与 APK 签名证书。"><div class="rt">安装</div><div class="rv">按 OK 安装</div></div><div class="row" data-focus-frame="1" data-desc="回到商店首页。"><div class="rt">返回列表</div></div></div></div></div></div>
+  </div>
+</div></div>
+</section>
+<section class="screen" id="ota" data-label="系统更新 · 版本信息 / 待安装 / 本机包 / 工具" data-default-desc="先校验签名、完整性、防降级索引与补丁日期，再由你确认安装。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">系统更新</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#0966C5,#0A6FD6);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M12 15V4"/><path d="M7.8 8.2 12 4l4.2 4.2"/><path d="M4.5 20h15"/>
-</svg><div class="t" style="margin-left:15px">系统升级</div></div>
-  <div class="srow"><div class="itext"><div class="top"><div class="st">当前版本</div><div class="sv">ITV OS 5.0.0 (50000) · Android 11</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:12px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">回滚索引</div><div class="sv">1</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:12px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">安全补丁</div><div class="sv">2026-12-01</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:12px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">升级槽位</div><div class="sv">应用套件：用户确认/静默安装；系统包：Recovery（需系统签名）</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:12px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">最近结果</div><div class="sv">尚未升级</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:18px"></div>
-  <div class="srow focused"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M12 3.5v11"/><path d="M7.8 10.6 12 14.8l4.2-4.2"/><path d="M4.5 20h15"/>
-</svg></div><div class="itext"><div class="top"><div class="st">选择升级包</div><div class="sv">按 OK 选择</div></div><div class="ss">选择 itv_ota_*.zip（由 itv_ota_pack.py 签名生成）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:15px"></div>
-  <div class="srow"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="heroname">系统更新</div><div class="herodesc">先校验签名、完整性、防降级索引与补丁日期，再由你确认安装。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">版本信息</div><div class="rows"><div class="row static"><div class="rt">当前系统版本</div><div class="rv">5.0.0（构建 50000）</div></div><div class="row static"><div class="rt">防降级保护索引</div><div class="rv">1</div></div><div class="row static"><div class="rt">安全补丁</div><div class="rv">2026-12-01</div></div></div></div><div class="group"><div class="grouphead">待安装</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="已通过签名、完整性、防降级与补丁日期校验。"><div class="iconwell" style="background:linear-gradient(180deg,#0966C5,#0A6FD6);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 15V4"/><path d="M7.8 8.2 12 4l4.2 4.2"/><path d="M4.5 20h15"/>
+</svg></div><div class="rt">确认安装升级包 v5.0.1</div><div class="rv">3 个组件 · 按 OK 安装</div></div></div></div><div class="group"><div class="grouphead">本机升级包</div><div class="rows"><div class="row" data-focus-frame="1" data-desc="本机存储 · 2048 KB"><div class="iconwell" style="background:linear-gradient(180deg,#106E82,#11788D);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M21.5 12.5h-5.8l-1.9 3h-3.6l-1.9-3H2.5"/>
 <path d="M5.7 5.2 2.5 12.5v5.4a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-5.4l-3.2-7.3a2 2 0 0 0-1.8-1.2H7.5a2 2 0 0 0-1.8 1.2Z"/>
-</svg></div><div class="itext"><div class="top"><div class="st">导出升级日志</div><div class="sv">/sdcard/Download/itv_ota.log</div></div><div class="ss">记录每次校验的时间与结果码</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-</div></div>
-</section>
-<section class="screen" id="diag" data-label="诊断 · 设备/能力/采样 + 操作行">
-<div class="safe"><div class="col scrollpad-settings">
-  <div class="titlerow" style="margin-bottom:15px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M2.5 12h4.2l2.8-7.4 5 14.8 2.8-7.4h4.2"/>
-</svg><div class="t" style="margin-left:15px">诊断</div></div>
-  <div class="srow"><div class="itext"><div class="top"><div class="st">设备</div><div class="sv">Tier T1 · 内核 5.4.180</div></div><div class="ss">Amlogic · s905x4 · Android 11 (API 30)</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">解码能力</div></div><div class="ss">h264=true hevc=true av1=false 4k60=true</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">显示</div></div><div class="ss">模式 [1920x1080p60] · HDR [hdr10, hlg]</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">输入</div></div><div class="ss">TIF=false · CEC=true · HDMI 口 2</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">帧耗时采样</div><div class="sv">14 ms / 31 ms</div></div><div class="ss">P50 / P95（最近 120 帧）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">最近导出</div><div class="sv">itv_diag_20261225.zip</div></div><div class="ss">脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div>
-  <div style="height:3px"></div>
-  <div class="srow focused"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">itv_ota_good.zip</div><div class="rv">按 OK 校验</div></div></div></div><div class="group"><div class="grouphead">工具</div><div class="rows"><div class="row" data-focus-frame="1" data-desc="支持选择 Download 目录中的 itv_ota zip 包。"><div class="iconwell" style="background:linear-gradient(180deg,#0966C5,#0A6FD6);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,0.302px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M12 3.5v11"/><path d="M7.8 10.6 12 14.8l4.2-4.2"/><path d="M4.5 20h15"/>
-</svg></div><div class="itext"><div class="top"><div class="st">导出诊断包</div></div><div class="ss">zip 目标 ≤3 秒：probe + 日志 + 性能</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:15px"></div>
-  <div class="srow"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="rt">从文件夹选择升级包</div><div class="rv">浏览存储…</div></div><div class="row" data-focus-frame="1" data-desc="保存校验与安装记录到共享目录供售后提取。"><div class="iconwell" style="background:linear-gradient(180deg,#8F46BF,#9B4CD0);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M21.5 12.5h-5.8l-1.9 3h-3.6l-1.9-3H2.5"/>
 <path d="M5.7 5.2 2.5 12.5v5.4a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-5.4l-3.2-7.3a2 2 0 0 0-1.8-1.2H7.5a2 2 0 0 0-1.8 1.2Z"/>
-</svg></div><div class="itext"><div class="top"><div class="st">查看 itv_probe.json</div></div><div class="ss">完整能力快照（提交 issue 时附上）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:15px"></div>
-  <div class="srow"><div class="itext"><div class="top"><div class="st">重新采样帧耗时</div></div><div class="ss">约 0.5 秒</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
+</svg></div><div class="rt">导出升级日志</div><div class="rv">导出</div></div></div></div></div></div>
+  </div>
 </div></div>
 </section>
-<section class="screen" id="maintainer" data-label="维护与自愈 · 守护状态与操作">
-<div class="safe"><div class="col scrollpad-settings">
-  <div class="titlerow" style="margin-bottom:15px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M12 3 19.2 5.8v5.4c0 4.5-3 7.8-7.2 9.4-4.2-1.6-7.2-4.9-7.2-9.4V5.8Z"/>
-<path d="M8.6 11.9l2.4 2.4 4.4-4.9"/>
-</svg><div class="t" style="margin-left:15px">维护与自愈</div></div>
-  <div class="srow"><div class="itext"><div class="top"><div class="st">守护服务</div><div class="sv">运行中</div></div><div class="ss">START_STICKY，30 秒心跳，60 秒无异常视为启动成功</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">启动失败计数</div><div class="sv">0</div></div><div class="ss">连续 3 次启动失败 → 尝试回滚到 Recovery</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">最近心跳</div><div class="sv">21:41:56</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">系统内存</div><div class="sv">912 MB / 2048 MB</div></div><div class="ss">可用 / 总计</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">本进程内存 (PSS)</div><div class="sv">18 MB</div></div><div class="ss">常驻内存</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">可见服务数</div><div class="sv">1</div></div><div class="ss">常驻预算 ≤25（Android 8+ 仅本应用可见）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div><div class="srow"><div class="itext"><div class="top"><div class="st">自检结果</div><div class="sv">4/4 通过（38ms）</div></div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div><div style="height:15px"></div>
-  <div style="height:15px"></div>
-  <div class="srow focused"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<section class="screen" id="diag" data-label="诊断 · 设备 / 性能 / 工具" data-default-desc="硬件能力快照、帧耗时统计与脱敏诊断包。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">诊断</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#C13251,#D23658);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 12h4.2l2.8-7.4 5 14.8 2.8-7.4h4.2"/>
-</svg></div><div class="itext"><div class="top"><div class="st">运行自检</div></div><div class="ss">探针 / 存储 / 预置链 / 服务</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:15px"></div>
-  <div class="srow"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M12 3 19.2 5.8v5.4c0 4.5-3 7.8-7.2 9.4-4.2-1.6-7.2-4.9-7.2-9.4V5.8Z"/>
-<path d="M8.6 11.9l2.4 2.4 4.4-4.9"/>
-</svg></div><div class="itext"><div class="top"><div class="st">启动守护服务</div></div><div class="ss">手动拉起看门狗</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-  <div style="height:15px"></div>
-  <div class="srow"><div class="ifocus"><svg width="33" height="33" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M12 3.5v11"/><path d="M7.8 10.6 12 14.8l4.2-4.2"/><path d="M4.5 20h15"/>
-</svg></div><div class="itext"><div class="top"><div class="st">导出日志</div></div><div class="ss">探针 + 本应用日志 zip（目标 ≤3 秒）</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
+</svg></div></div><div class="heroname">诊断</div><div class="herodesc">硬件能力快照、帧耗时统计与脱敏诊断包。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">设备</div><div class="rows"><div class="row static"><div class="rt">设备</div><div class="rv">Amlogic · s905x4 · Android 11</div></div><div class="row static"><div class="rt">解码能力</div><div class="rv">h264=true hevc=true av1=false 4k60=true</div></div><div class="row static"><div class="rt">显示</div><div class="rv">模式 [1920x1080p60] · HDR [hdr10, hlg]</div></div></div></div><div class="group"><div class="grouphead">性能</div><div class="rows"><div class="row" data-focus-frame="1" data-desc="P50 / P95（最近 120 帧）"><div class="rt">帧耗时采样</div><div class="rv">14 ms / 31 ms</div></div><div class="row" data-focus-frame="1" data-desc="脱敏：MAC/序列号/Android ID 仅保留哈希前 8 位"><div class="rt">最近导出</div><div class="rv">itv_diag_20261225.zip</div></div></div></div><div class="group"><div class="grouphead">工具</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="zip 目标 ≤3 秒：probe + 日志 + 性能"><div class="iconwell" style="background:linear-gradient(180deg,#C13251,#D23658);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2.5 12h4.2l2.8-7.4 5 14.8 2.8-7.4h4.2"/>
+</svg></div><div class="rt">导出诊断包</div></div><div class="row" data-focus-frame="1" data-desc="完整能力快照（提交 issue 时附上）。"><div class="iconwell" style="background:linear-gradient(180deg,#65656D,#6E6E77);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="5" y="5" width="14" height="14" rx="2.5"/>
+<rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/>
+<path d="M9 2.5v2.5"/><path d="M15 2.5v2.5"/><path d="M9 19v2.5"/><path d="M15 19v2.5"/>
+<path d="M2.5 9H5"/><path d="M2.5 15H5"/><path d="M19 9h2.5"/><path d="M19 15h2.5"/>
+</svg></div><div class="rt">查看 itv_probe.json</div></div><div class="row" data-focus-frame="1" data-desc="约 0.5 秒"><div class="iconwell" style="background:linear-gradient(180deg,#106E82,#11788D);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="6.4"/>
+<circle cx="12" cy="12" r="2.4"/>
+<path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
+<path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
+</svg></div><div class="rt">重新采样帧耗时</div></div></div></div></div></div>
+  </div>
 </div></div>
 </section>
-<section class="screen" id="setup" data-label="首启向导 · 步骤 1 / 5">
-<div class="safe" style="padding:54px 84px 54px 84px">
+<section class="screen" id="maintainer" data-label="系统维护 · 状态 / 操作 / 危险操作" data-default-desc="查看存储与内存状态，按需清理缓存或导出日志。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">系统维护</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#A25305,#B05A05);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,1.688px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3 19.2 5.8v5.4c0 4.5-3 7.8-7.2 9.4-4.2-1.6-7.2-4.9-7.2-9.4V5.8Z"/>
+<path d="M8.6 11.9l2.4 2.4 4.4-4.9"/>
+</svg></div></div><div class="heroname">系统维护</div><div class="herodesc">查看存储与内存状态，按需清理缓存或导出日志。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">状态</div><div class="rows"><div class="row static" data-desc="数据分区剩余容量。"><div class="rt">内部可用空间</div><div class="rv">3.6 GB</div></div><div class="row static" data-desc="空闲内存 / 总内存。"><div class="rt">可用运行内存</div><div class="rv">912 MB / 2048 MB</div></div></div></div><div class="group"><div class="grouphead">操作</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="删除本机 ITV 应用缓存临时文件。"><div class="rt">清理 ITV 缓存</div><div class="rv">立即清理</div></div><div class="row" data-focus-frame="1" data-desc="检查信号源服务、安装器与存储空间。"><div class="rt">运行环境检查</div><div class="rv">开始检查</div></div><div class="row" data-focus-frame="1" data-desc="脱敏设备快照 + 日志 zip，导出到共享目录。"><div class="rt">导出运行日志</div><div class="rv">导出</div></div></div></div><div class="group"><div class="grouphead">危险操作</div><div class="rows"><div class="row destructive" data-focus-frame="1" data-desc="系统恢复模式（操作前需二次确认）。"><div class="iconwell" style="background:linear-gradient(180deg,#C8342A,#D9382E);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,0.302px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3 19.2 5.8v5.4c0 4.5-3 7.8-7.2 9.4-4.2-1.6-7.2-4.9-7.2-9.4V5.8Z"/>
+<path d="M8.6 11.9l2.4 2.4 4.4-4.9"/>
+</svg></div><div class="rt">重启进入 Recovery</div><div class="rv">重启</div></div></div></div></div></div>
+  </div>
+</div></div>
+</section>
+<section class="screen" id="setup" data-label="首启向导 · 步骤 1 / 5" data-default-desc="">
+<div class="safe"><div class="wizard"><div class="wizardcol">
   <div class="stephead">首启向导 · 步骤 1 / 5</div>
-  <div style="height:24px"></div>
-  <div class="t" style="font-size:42px;font-weight:700">欢迎使用 ITV OS</div>
-  <div style="height:27px"></div>
-  <div style="font-size:27px;color:#B6B6C4;line-height:1.35">5 步完成，约 1 分钟。</div>
-  <div style="height:36px"></div>
-  <div class="srow focused"><div class="itext"><div class="top"><div class="st">开始设置</div></div><div class="ss">下一步：网络</div></div><div class="chev"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<path d="M9 5.5 15.5 12 9 18.5"/>
-</svg></div></div>
-</div>
+  <div class="steps" style="margin-top:18px"><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+  <div class="wiztitle">欢迎使用 ITV OS</div>
+  <div class="wizbody">5 步完成，约 1 分钟。</div>
+  <div class="group"><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="下一步：网络"><div class="rt">开始设置</div></div></div></div>
+</div></div>
 </section>
-<section class="screen" id="no-signal" data-label="无信号页 · NoSignalView">
+<section class="screen" id="remap" data-label="按键重映射 · 遥控键动作 + 重置" data-default-desc="选择动作后按下遥控键完成绑定；映射在系统应用内生效。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">按键重映射</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#8F46BF,#9B4CD0);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="6.8" y="2.5" width="10.4" height="19" rx="3"/>
+<circle cx="12" cy="8.4" r="2.3"/>
+<path d="M9.8 15.4h.01"/><path d="M12 15.4h.01"/><path d="M14.2 15.4h.01"/>
+</svg></div></div><div class="heroname">按键重映射</div><div class="herodesc">选择动作后按下遥控键完成绑定；映射在系统应用内生效。</div></div>
+    <div class="rightcol"><div class="list"><div style="font-size:var(--fs-caption);color:var(--text2);line-height:1.25;margin-bottom:27px">选择动作后按下遥控键完成绑定；映射在系统应用内生效。</div><div class="group"><div class="grouphead">遥控键动作</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="按 OK 进入捕获，再按下要绑定的遥控键。"><div class="rt">信号源</div><div class="rv">菜单键</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 进入捕获，再按下要绑定的遥控键。"><div class="rt">全部应用</div><div class="rv">未绑定</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 进入捕获，再按下要绑定的遥控键。"><div class="rt">设置</div><div class="rv">未绑定</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 进入捕获，再按下要绑定的遥控键。"><div class="rt">无动作（禁用按键）</div><div class="rv">未绑定</div></div></div></div><div class="group"><div class="grouphead">重置</div><div class="rows"><div class="row" data-focus-frame="1" data-desc="清除全部自定义按键。"><div class="rt">恢复默认映射</div></div></div></div></div></div>
+  </div>
+</div></div>
+</section>
+<section class="screen" id="source" data-label="选择信号源 · SourceActivity 列表" data-default-desc="仅列出设备真实报告的输入源。">
+<div class="safe"><div class="page">
+  <div class="pagetitle">信号源</div>
+  <div class="pagebody">
+    <div class="leftpane"><div class="hero"><div class="tile" style="width:360px;height:360px;background:linear-gradient(180deg,#106E82,#11788D);border-radius:81px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="162" height="162" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-1.688px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
+<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
+<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
+</svg></div></div><div class="heroname">信号源</div><div class="herodesc">仅列出设备真实报告的输入源。</div></div>
+    <div class="rightcol"><div class="list"><div class="group"><div class="grouphead">输入源</div><div class="rows"><div class="row focused" data-focus-frame="1" data-desc="按 OK 切换到该输入源。"><div class="iconwell" style="background:linear-gradient(180deg,#106E82,#11788D);box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="29" height="29" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.302px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
+<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
+<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
+</svg></div><div class="rt">HDMI 1</div><div class="rv">当前</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 切换到该输入源。"><div class="rt">HDMI 2</div><div class="rv">HDMI</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 切换到该输入源。"><div class="rt">AV</div><div class="rv">AV</div></div><div class="row" data-focus-frame="1" data-desc="按 OK 切换到该输入源。"><div class="rt">有线电视</div><div class="rv">RF</div></div></div></div></div></div>
+  </div>
+</div></div>
+</section>
+<section class="screen" id="no-signal" data-label="无信号页 · NoSignalView" data-default-desc="">
 <div class="safe"><div class="statewrap" style="background:#000000;margin:-54px -96px;height:1080px">
-  <svg width="84" height="84" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <svg width="84" height="84" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.875px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
 <path d="M3.5 21 20.5 3.5"/>
 </svg>
   <div class="stitle" style="margin-top:27px">无信号</div>
-  <div style="font-size:27px;color:#B6B6C4;margin-top:18px">信号源：HDMI 1</div>
+  <div style="font-size:var(--fs-row);color:var(--text2);margin-top:18px">信号源：HDMI 1</div>
   <div class="shint" style="margin-top:36px">请检查信号线，或按返回键切换信号源</div>
 </div></div>
 </section>
-<section class="screen" id="states" data-label="四态组件 · Loading / Empty / Error">
+<section class="screen" id="states" data-label="四态组件 · Loading / Empty / Error" data-default-desc="">
 <div style="position:absolute;inset:0;display:flex">
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,0.10)">
-    <div class="spin"></div><div style="font-size:27px;color:#B6B6C4">正在准备桌面</div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1.5px solid var(--separator)">
+    <div class="spin"></div><div style="font-size:var(--fs-row);color:var(--text2)">正在准备桌面</div>
   </div>
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,0.10)">
-    <svg width="60" height="60" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1.5px solid var(--separator)">
+    <svg width="60" height="60" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M21.5 12.5h-5.8l-1.9 3h-3.6l-1.9-3H2.5"/>
 <path d="M5.7 5.2 2.5 12.5v5.4a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-5.4l-3.2-7.3a2 2 0 0 0-1.8-1.2H7.5a2 2 0 0 0-1.8 1.2Z"/>
 </svg><div class="stitle" style="margin-top:21px">没有可显示的应用</div>
     <div class="shint">安装应用后回到桌面即可看到</div>
   </div>
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
-    <svg width="54" height="54" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FF5A5A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <svg width="54" height="54" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FF453A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="9"/>
 <path d="M12 7.4v5.4"/>
 <path d="M12 16.3h.01"/>
-</svg><div style="font-size:27px;font-weight:700;color:#FF5A5A;margin-top:18px">桌面加载失败：RuntimeException</div>
+</svg><div style="font-size:var(--fs-row);font-weight:700;color:var(--error);margin-top:18px">桌面加载失败：RuntimeException</div>
     <div class="retry focused">重试</div>
   </div>
 </div>
 </section>
-<section class="screen" id="osd" data-label="OSD · 音量条（480dp/10 段）+ 右上提示卡（≤2）">
+<section class="screen" id="osd" data-label="OSD · 音量条（480dp/10 段）+ 右上提示卡（≤2）" data-default-desc="">
 <div class="safe"><div class="home">
-  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div class="spacer"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="clockbar"><div class="clock">21:42</div><div class="date">12月25日 星期五</div><div style="flex:1"></div><div class="netbox"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.562px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;"><div class="chip"><svg width="27" height="27" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg><div class="nettext">已联网</div></div><div class="ff" style="--fs:1.05;" data-focus-frame="1"><div class="chip"><svg width="27" height="27" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.281px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
 </svg><div class="lbl">信号源</div></div></div></div>
-  <div class="shelf"><div class="rowhead">应用</div><div class="row"><div class="ff focused" style=""><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%)"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">应用</div><div class="shelfrow"><div class="ff focused" style="--fs:1.08;" data-focus-frame="1"><div class="poster" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.62) 100%),radial-gradient(circle 263px at 92% -5%,rgba(107,232,184,0.4196) 0%,rgba(107,232,184,0) 100%),linear-gradient(90deg,#0B6447 0%,#118F67 100%);width:384px;height:216px;border-radius:33px"><div class="pglyph"><svg width="72" height="72" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
 <path d="M3.2 6.2h17.6"/>
 <path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
 </svg></div><div class="pt">商店</div></div></div></div></div>
-  <div class="shelf"><div class="rowhead">快捷功能</div><div class="row"><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <div class="shelf"><div class="rowhead">快捷功能</div><div class="shelfrow" style="padding-right:24px"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-0.594px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
 <path d="M10.2 8.1v4.8l4.2-2.4Z"/>
 <path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg></div><div class="al">信号源</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">信号源</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible;transform:translate(0.000px,-1.188px)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2.5 9a14 14 0 0 1 19 0"/>
 <path d="M5.4 12.6a9.6 9.6 0 0 1 13.2 0"/>
 <path d="M8.5 16.2a5 5 0 0 1 7 0"/>
 <path d="M12 19.6h.01"/>
-</svg></div><div class="al">网络</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">网络</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#2A6FDB,#16489E)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg></div><div class="al">设置</div></div></div><div style="width:0px;flex:none"></div></div><div style="width:240px;flex:none"><div class="ff" style=""><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">设置</div></div></div><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem"><div class="tvicon" style="background:linear-gradient(180deg,#3E4759,#272C37)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="3" y="13.8" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2"/>
-</svg></div><div class="al">全部应用</div></div></div><div style="width:0px;flex:none"></div></div></div></div>
+</svg></div></div><div class="al">全部应用</div></div></div></div></div>
 </div></div>
-<div class="dim"></div><div class="toasts"><div class="toast">显示模式：1920x1080p60</div><div class="toast">升级包校验通过：v5.0.0</div></div><div class="volpanel"><div class="vl">音量 40</div><div class="segs"><div style="background:#3D8BFF"></div><div style="background:#3D8BFF"></div><div style="background:#3D8BFF"></div><div style="background:#3D8BFF"></div><div style="background:#33333D"></div><div style="background:#33333D"></div><div style="background:#33333D"></div><div style="background:#33333D"></div><div style="background:#33333D"></div><div style="background:#33333D"></div></div></div></section>
-<section class="screen" id="apps" data-label="全部应用 · 4 列 5:3 图标网格（AppsActivity）">
-<div class="safe"><div style="padding:36px 72px 36px 72px">
-  <div class="titlerow" style="margin-bottom:24px"><svg width="42" height="42" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3D8BFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<div class="dim"></div><div class="toasts"><div class="toast">显示模式：1920x1080p60</div><div class="toast">升级包校验通过：v5.0.0</div></div><div class="volpanel"><div class="vl">音量 40</div><div class="segs"><div class="on"></div><div class="on"></div><div class="on"></div><div class="on"></div><div class=""></div><div class=""></div><div class=""></div><div class=""></div><div class=""></div><div class=""></div></div></div></section>
+<section class="screen" id="apps" data-label="全部应用 · 4 列 5:3 图标网格（AppsActivity）" data-default-desc="">
+<div class="safe"><div style="padding:36px var(--pad-x)">
+  <div class="titlerow"><div class="tile" style="width:66px;height:66px;background:linear-gradient(180deg,#A25305,#B05A05);border-radius:15px;box-shadow:inset 0 0 0 1.5px var(--rim)"><svg width="36" height="36" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="3" width="7.2" height="7.2" rx="2"/>
 <rect x="3" y="13.8" width="7.2" height="7.2" rx="2"/>
 <rect x="13.8" y="13.8" width="7.2" height="7.2" rx="2"/>
-</svg><div class="t" style="margin-left:15px">全部应用</div></div>
-  <div style="display:flex;flex-wrap:wrap"><div style="width:25%;display:flex;justify-content:center;padding:12px 0 18px 0"><div class="ff focused" style=""><div class="appitem on always"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div><div class="t">全部应用</div></div>
+  <div class="grid4"><div class="cell"><div class="ff focused" style="--fs:1.08;" data-focus-frame="1"><div class="appitem on always"><div class="tvicon" style="background:linear-gradient(180deg,#118F67,#0B6447)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <path d="M6 2.5 3.2 6.2v13.3a2 2 0 0 0 2 2h13.6a2 2 0 0 0 2-2V6.2L18 2.5Z"/>
 <path d="M3.2 6.2h17.6"/>
 <path d="M15.8 10a3.8 3.8 0 0 1-7.6 0"/>
-</svg></div><div class="al">商店</div></div></div></div><div style="width:25%;display:flex;justify-content:center;padding:12px 0 18px 0"><div class="ff" style=""><div class="appitem always"><div class="tvicon" style="background:linear-gradient(180deg,#4D5563,#2C3039)"><svg width="57" height="57" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+</svg></div></div><div class="al">商店</div></div></div></div><div class="cell"><div class="ff" style="--fs:1.08;" data-focus-frame="1"><div class="appitem always"><div class="tvicon" style="background:linear-gradient(180deg,#4D5563,#2C3039)"><div class="glyph"><svg width="57" height="57" style="display:block;flex:none;overflow:visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="12" cy="12" r="6.4"/>
 <circle cx="12" cy="12" r="2.4"/>
 <path d="M12 2.5v3.1"/><path d="M12 18.4v3.1"/><path d="M2.5 12h3.1"/><path d="M18.4 12h3.1"/>
 <path d="M5.28 5.28l2.2 2.2"/><path d="M16.52 16.52l2.2 2.2"/><path d="M18.72 5.28l-2.2 2.2"/><path d="M7.48 16.52l-2.2 2.2"/>
-</svg></div><div class="al">设置</div></div></div></div></div></div></div>
-</section>
-<section class="screen" id="source" data-label="选择信号源 · SourceActivity 列表">
-<div class="safe"><div class="col scrollpad-settings" style="padding:54px 72px 54px 72px">
-  <div class="t" style="font-size:42px;font-weight:700;margin-bottom:30px">选择信号源</div>
-  <div class="ff focused" style="--fs:1.02;"><div class="srow focused static" style="flex:1;margin-bottom:12px;padding:24px 36px"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
-<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
-<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg><div style="font-size:27px;margin-left:18px">HDMI 1</div></div></div><div class="ff" style="--fs:1.02;"><div class="srow static" style="flex:1;margin-bottom:12px;padding:24px 36px"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
-<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
-<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg><div style="font-size:27px;margin-left:18px">HDMI 2</div></div></div><div class="ff" style="--fs:1.02;"><div class="srow static" style="flex:1;margin-bottom:12px;padding:24px 36px"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
-<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
-<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg><div style="font-size:27px;margin-left:18px">AV</div></div></div><div class="ff" style="--fs:1.02;"><div class="srow static" style="flex:1;margin-bottom:12px;padding:24px 36px"><svg width="36" height="36" style="display:block;flex:none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#B6B6C4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="4.5" width="18" height="12" rx="2.5"/>
-<path d="M10.2 8.1v4.8l4.2-2.4Z"/>
-<path d="M8 20h8"/><path d="M12 16.5v3.5"/>
-</svg><div style="font-size:27px;margin-left:18px">有线电视</div></div></div>
-</div></div>
+</svg></div></div><div class="al">设置</div></div></div></div></div></div></div>
 </section>
 <script>
-function show(){var id=decodeURIComponent((location.hash||'').slice(1))||'home';
-  var all=document.querySelectorAll('.screen');
-  for(var i=0;i<all.length;i++){all[i].classList.toggle('on', all[i].id===id);}}
-window.addEventListener('hashchange', show); show();
+(function(){
+  var all = document.querySelectorAll('.screen');
+  function framesOf(screen){return screen.querySelectorAll('[data-focus-frame]');}
+  function syncDesc(screen){
+    var d = screen.querySelector('.herodesc');
+    if(!d){return;}
+    var frames = framesOf(screen), cur = null;
+    for(var i=0;i<frames.length;i++){ if(frames[i].classList.contains('focused')){cur=frames[i];break;} }
+    var t = (cur && cur.getAttribute('data-desc')) || screen.getAttribute('data-default-desc') || '';
+    d.textContent = t;
+  }
+  function show(){var id=decodeURIComponent((location.hash||'').slice(1))||'home';
+    for(var i=0;i<all.length;i++){all[i].classList.toggle('on', all[i].id===id);}
+    for(var j=0;j<all.length;j++){syncDesc(all[j]);}
+  }
+  document.addEventListener('keydown',function(e){
+    var dir={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+    if(!dir){return;}
+    var on=document.querySelector('.screen.on'); if(!on){return;}
+    var frames=framesOf(on); if(!frames.length){return;}
+    var i=-1; for(var k=0;k<frames.length;k++){if(frames[k].classList.contains('focused')){i=k;break;}}
+    i=(i+dir+frames.length)%frames.length;
+    for(var k=0;k<frames.length;k++){frames[k].classList.toggle('focused',k===i);}
+    syncDesc(on);
+    e.preventDefault();
+  });
+  window.addEventListener('hashchange', show); show();
+})();
 </script>
 </body></html>

@@ -22,9 +22,16 @@ public final class CardPoster extends FrameLayout {
     public static final int HEIGHT_DP = 144;
     public static final int RADIUS_DP = 22;
 
+    /** Artwork zone (top-left): 24dp inset, 84dp square; the glyph's ink is centred on its middle. */
+    private static final int ART_INSET_DP = 24;
+    private static final int ART_BOX_DP = 84;
+    private static final int MONOGRAM_BOX_DP = 48;
+
+    private final FrameLayout artZone;
     private final int[] palette;
     private final TextView badge;
     private final TextView title;
+    private IconView glyphView;
 
     public CardPoster(Context c, String titleText, String badgeText, String glyphName, String seed) {
         super(c);
@@ -34,21 +41,33 @@ public final class CardPoster extends FrameLayout {
         setFocusable(true);
         setFocusableInTouchMode(true);
 
-        int glyphBox = Itv.dp(c, 48);
-        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(glyphBox, glyphBox);
-        glp.gravity = Gravity.TOP | Gravity.LEFT;
-        glp.leftMargin = Itv.dp(c, 24);
-        glp.topMargin = Itv.dp(c, 28);
+        int artInset = Itv.dp(c, ART_INSET_DP);
+        int artBox = Itv.dp(c, ART_BOX_DP);
+        // Artwork zone: a real, non-focusable child (first child, so drawChild paints the glyph
+        // before badge/title) that is only a geometry anchor — it draws nothing itself.
+        artZone = new FrameLayout(c);
+        artZone.setFocusable(false);
+        artZone.setWillNotDraw(true);
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(artBox, artBox);
+        alp.gravity = Gravity.TOP | Gravity.LEFT;
+        alp.leftMargin = artInset;
+        alp.topMargin = artInset;
+        addView(artZone, alp);
         if (glyphName != null) {
-            IconView glyph = new IconView(c, glyphName, 48, Color.WHITE);
-            addView(glyph, glp);
+            glyphView = new IconView(c, glyphName, 48, Color.WHITE);
         } else {
-            // Monogram fallback for catalogue entries without a built-in Path glyph.
+            // Monogram fallback for catalogue entries without a built-in Path glyph: a 48dp square
+            // centred in the 84dp artwork zone, so the letter sits where a glyph's ink would.
             String name = titleText == null || titleText.isEmpty() ? "?" : titleText.substring(0, 1).toUpperCase();
             TextView mono = Itv.mediumText(c, name, 34, Color.WHITE);
             mono.setGravity(Gravity.CENTER);
             mono.setIncludeFontPadding(false);
-            addView(mono, glp);
+            int monoBox = Itv.dp(c, MONOGRAM_BOX_DP);
+            FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(monoBox, monoBox);
+            mlp.gravity = Gravity.TOP | Gravity.LEFT;
+            mlp.leftMargin = artZone.getLeft() + (artBox - monoBox) / 2;
+            mlp.topMargin = artZone.getTop() + (artBox - monoBox) / 2;
+            addView(mono, mlp);
         }
 
         badge = Itv.mediumText(c, badgeText == null ? "" : badgeText, Itv.SP_CARD_BADGE, Color.WHITE);
@@ -82,6 +101,19 @@ public final class CardPoster extends FrameLayout {
         });
     }
 
+    /** Paints the glyph over the poster artwork in the current draw pass. */
+    @Override
+    protected boolean drawChild(android.graphics.Canvas canvas, android.view.View child, long drawingTime) {
+        boolean r = super.drawChild(canvas, child, drawingTime);
+        if (child == artZone && glyphView != null) {
+            float cx = artZone.getLeft() + artZone.getWidth() / 2f;
+            float cy = artZone.getTop() + artZone.getHeight() / 2f;
+            glyphView.drawCentered(canvas, cx, cy, glyphView.defaultScale());
+            r = true;
+        }
+        return r;
+    }
+
     /** Consumer app poster: ITV glyph palette for known apps, real app icon tile otherwise. */
     public static CardPoster forApp(Context c, String label, String pkg, android.graphics.drawable.Drawable icon) {
         String glyph = Itv.glyphFor(pkg);
@@ -95,17 +127,15 @@ public final class CardPoster extends FrameLayout {
     }
 
     private void setTopIcon(android.graphics.drawable.Drawable icon) {
-        if (getChildCount() > 0) {
-            removeViewAt(0);
-        }
         ImageView iv = new ImageView(getContext());
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setImageDrawable(icon);
+        // real app icon tile: centred on the same artwork zone as the glyph fallback
         FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(Itv.dp(getContext(), 56), Itv.dp(getContext(), 56));
         glp.gravity = Gravity.TOP | Gravity.LEFT;
-        glp.leftMargin = Itv.dp(getContext(), 20);
-        glp.topMargin = Itv.dp(getContext(), 24);
-        addView(iv, 0, glp);
+        glp.leftMargin = artZone.getLeft() + (artZone.getWidth() - glp.width) / 2;
+        glp.topMargin = artZone.getTop() + (artZone.getHeight() - glp.height) / 2;
+        addView(iv, 1, glp); // index 1: above the artwork zone anchor, below badge/title
     }
 
     public void setTitle(String s) {

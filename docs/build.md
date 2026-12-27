@@ -50,6 +50,13 @@
 GitHub push protection 会拦截裸私钥文件，因此私有 PEM 以 base64（`.pem.b64`）入库，
 `scripts/load_keys.sh` 在构建前解码为 `keys/*.pem`（已 gitignore）。
 
+**测试密钥 ≠ 发布信任根。** 上述 `*.pem.b64` / `itv_testkey.jks` 只用于 CI 与本地测试，
+任何拿到仓库的人都能签出通过测试验证的产物，因此**不得**把它们当作商店或 OTA 的生产签名密钥：
+- `itv_store_pack.py --key` 拒绝仓库内路径（`refusing to sign the store catalog with an in-repo key`），
+  发布签名必须在仓库外的安全介质上执行，并把对应**公钥证书**提交到 `keys/itv_store_public.pem`。
+- 正式发布前应轮换 `keys/itv_store_public.pem` / `keys/itv_ota_public.pem`（生成新 RSA-3072 密钥对，
+  旧测试私钥从仓库移除），客户端内置公钥随之更新——客户端对目录/OTA 的信任只锚定这个公钥。
+
 ## 完整系统镜像（itv-image，CI 构建 + 模拟器真实启动）
 
 对 AOSP 系统镜像（raw ext4 或带 `system` 分区的 GPT 磁盘镜像，例如 `system-images;android-28;default;x86_64` 的 `system.img`）做**原位**修改：
