@@ -32,12 +32,14 @@
             android:name=".SectionActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
             android:exported="true"
+            android:permission="org.itv.permission.INTERNAL_UI"
             android:screenOrientation="landscape">
         </activity>
         <activity
             android:name=".RemapActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
             android:exported="true"
+            android:permission="org.itv.permission.INTERNAL_UI"
             android:screenOrientation="landscape">
         </activity>
 

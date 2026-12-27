@@ -139,8 +139,10 @@ class GateTest(unittest.TestCase):
             shutil.copytree(ROOT / "android" / "build", root / "android" / "build")
             shutil.copytree(ROOT / "android" / "packages" / "apps" / "ITV", root / "android" / "packages" / "apps" / "ITV")
             m = root / "android/packages/apps/ITV/Ota/AndroidManifest.xml"
-            m.write_text(m.read_text(encoding="utf-8").replace(
-                'android:exported="false"', 'android:exported="true"', 1), encoding="utf-8")
+            txt = m.read_text(encoding="utf-8")
+            txt = txt.replace('android:exported="false"', 'android:exported="true"', 1)
+            txt = txt.replace('android:permission="org.itv.permission.INTERNAL_UI"', '', 1)
+            m.write_text(txt, encoding="utf-8")
             res = itv_lint.lint(root)
             codes = {e["code"] for e in res["errors"]}
             self.assertFalse(res["ok"])
